@@ -12,5 +12,12 @@ limits = struct( ...
     MaxVectorElements=100000000, ...          % per-vector allocation guard
     MaxStringBytes=256*1024*1024, ...         % per-CHARSXP element guard
     MaxRecursionDepth=256, ...                % nested SEXP traversal guard
-    MaxObjectCount=5000000);                  % reference-table growth guard
+    MaxObjectCount=5000000, ...               % parsed-record guard
+    MaxReferenceCount=5000000, ...            % registered reference slots
+    MaxReferenceUses=5000000, ...             % reference resolution guard
+    MaxEstimatedAllocationBytes=4*1024^3, ... % conservative cumulative estimate
+    MaxSparseDimension=100000000, ...         % per sparse dimension
+    MaxSparseStoredElements=100000000, ...    % stored sparse values
+    MaxGzipMembers=10000, ...                 % concatenated gzip work guard
+    MaxGzipBlocks=100000);                    % total DEFLATE block work guard
 end

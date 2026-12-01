@@ -10,18 +10,23 @@ arguments
         {mustBeMember(expectedFileType, ["", "RDS", "RData"])} = ""
 end
 
-limits = options.Limits;
-envelope = rdata.internal.parseRFileEnvelope(filename, limits);
+limits = rdata.internal.validateLimits(options.Limits);
+options.Limits = limits;
+if ~isfield(options, "State")
+    options.State = rdata.internal.ParseState;
+end
+envelope = rdata.internal.parseRFileEnvelope(filename, limits, options.State, true);
 validateExpectedFileType(envelope.FileInfo.FileType, expectedFileType, filename)
 
 stream = rdata.internal.parseSerializationStream( ...
-    envelope.PayloadBytes, ...
+    envelope.BufferBytes, ...
     envelope.FileInfo, ...
-    options);
+    options, envelope.PayloadStart);
 
 if envelope.FileInfo.FileType == "RData"
     parsed = struct( ...
         FileInfo=envelope.FileInfo, ...
+        State=options.State, ...
         Objects=extractWorkspaceObjects(stream.Object));
 else
     parsed = stream;

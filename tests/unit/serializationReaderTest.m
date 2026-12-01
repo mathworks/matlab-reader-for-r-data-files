@@ -77,6 +77,32 @@ classdef serializationReaderTest < matlab.unittest.TestCase
             testCase.verifyEqual(reader.HostEndian, string(expected))
         end
 
+        function testReadUInt64WordsXdr(testCase)
+            expected = [uint64(0); uint64(1); intmax("uint64"); bitshift(uint64(1), 63)];
+            bytes = reshape(typecast(expected.', "uint8"), 8, []);
+            [~, ~, endian] = computer;
+            bytes = endianByteColumns(bytes, endian);
+            reader = rdata.internal.SerializationReader(reshape(bytes, 1, []), "XDR");
+            value = reader.readUInt64Array(4);
+
+            testCase.verifyEqual(value, expected)
+            testCase.verifyEqual(reader.Position, 33)
+        end
+
+        function testReadUInt64WordsNative(testCase)
+            expected = [uint64(0); intmax("uint64"); bitshift(uint64(1), 63)];
+            reader = rdata.internal.SerializationReader(typecast(expected.', "uint8"), "native");
+            value = reader.readUInt64Array(3);
+
+            testCase.verifyEqual(value, expected)
+        end
+
+        function testTruncatedUInt64(testCase)
+            reader = rdata.internal.SerializationReader(zeros(1, 7, "uint8"), "XDR");
+
+            testCase.verifyError(@() reader.readUInt64Array(1), "rdata:UnexpectedEndOfFile")
+        end
+
         function testUnexpectedEndOfFile(testCase)
             reader = rdata.internal.SerializationReader(uint8([1 2 3]), "XDR");
 
@@ -89,6 +115,12 @@ classdef serializationReaderTest < matlab.unittest.TestCase
             testCase.verifyError(@() reader.readInt32Array(2), "rdata:UnexpectedEndOfFile")
         end
     end
+end
+
+function bytes = endianByteColumns(bytes, endian)
+if endian == "L"
+    bytes = flipud(bytes);
+end
 end
 
 function bytes = xdrDoubleBytes(values)

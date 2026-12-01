@@ -20,8 +20,9 @@ MATLAB identifier:
 object = workspace{"object name"}; 
 ``` 
 
-The options `TextType`, `IntegerType`, `PreserveUnsupported`, and
-`AttachMetadata` have the same meaning as for `readrds`.
+The options `TextType`, `IntegerType`, `PreserveUnsupported`, `AttachMetadata`,
+and `MetadataDetail` have the same meaning as for `readrds`. Full metadata
+contains one source tree per saved object in `metadata.Objects`.
 
 ## See Also
 

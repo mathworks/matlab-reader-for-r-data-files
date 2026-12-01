@@ -59,10 +59,13 @@ classdef convertDateTimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(value(3), seconds(3600))
         end
 
-        function testPosixltDiagnostic(testCase)
+        function testPosixltUtc(testCase)
             fixture = fullfile(testCase.FixtureRoot, "rds", "posixlt_object.rds");
 
-            testCase.verifyError(@() readrds(fixture), "rdata:UnsupportedRClass")
+            value = readrds(fixture);
+
+            testCase.verifyClass(value, "datetime")
+            testCase.verifyEqual(string(value.TimeZone), "UTC")
         end
     end
 end

@@ -9,6 +9,11 @@ classdef largeVectorPerformanceTest < matlab.perftest.TestCase
     end
 
     properties (TestParameter)
+        Representative = struct( ...
+            Strings=struct(File="strings_10000",Type="table",Shape=[10000 2]), ...
+            Nested=struct(File="nested_10000",Type="dictionary",Shape=[1 1]), ...
+            Sparse=struct(File="sparse_10000",Type="double",Shape=[10000 10]), ...
+            Altrep=struct(File="altrep_1000000",Type="double",Shape=[1000000 1]))
         VectorSize = struct( ...
             Elements100k=100000, ...
             Elements1m=1000000)
@@ -21,6 +26,14 @@ classdef largeVectorPerformanceTest < matlab.perftest.TestCase
     end
 
     methods (Test, TestTags = {'Performance'})
+        function testRepresentativeObjects(testCase, Representative)
+            fixture = fullfile(testCase.FixtureRoot, Representative.File + ".rds");
+            while testCase.keepMeasuring
+                value = readrds(fixture);
+            end
+            testCase.verifyClass(value,Representative.Type)
+            testCase.verifySize(value,Representative.Shape)
+        end
         function testIntegerVector(testCase, VectorSize)
             fixture = fullfile(testCase.FixtureRoot, "integer_" + VectorSize + ".rds");
 

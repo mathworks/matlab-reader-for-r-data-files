@@ -1,130 +1,99 @@
 # Development
 
-This repository is scoped as a MATLAB&reg; reader for common analytical R&reg;
-data files. Keep changes aligned with the support matrix in `README.md`.
+This repository implements MATLAB&reg; Reader for R&reg; Data Files. Runtime
+requirements and supported representations are in [README.md](README.md) and
+[compatibility](docs/COMPATIBILITY.md). Development tools are not runtime dependencies.
 
-## Development Setup
+## Source setup
 
-Use MATLAB R2026b for the TOML project and release build. Runtime importing
-supports R2023a and later. From the repository root:
+Use MATLAB R2026b for the TOML development project, help generation, and packaging:
 
 ```matlab
 openProject("matlab.toml")
 ```
 
-R is not required at runtime. `Rscript` is only needed to regenerate synthetic
-fixtures or run live R oracle validation. The generated fixtures under
-`tests/testdata/synthetic` are ignored by Git.
+Rscript is used to regenerate fixtures and run independent R comparisons.
+Install fixture packages in a development library with:
 
-The optional real-world validation corpus is downloaded on demand:
+```text
+Rscript tools/install_fixture_packages.R
+```
+
+Set RDATA_RSCRIPT to an executable path and R_LIBS_USER to that library when
+needed. Generated fixtures, downloaded corpora, and reports are ignored by Git.
+The corpus helper verifies downloaded byte counts and SHA-256 hashes:
 
 ```matlab
 rdata.test.downloadValidationCorpus()
 ```
 
-The download helper writes to `tests/testdata/corpus`, verifies byte counts and
-SHA-256 hashes, and creates the manifest used by `realWorldCorpusTest`.
-
-Regenerate synthetic fixtures when R fixture definitions change:
+## Tests and builds
 
 ```matlab
-openProject('matlab.toml')
-rdata.test.generateSyntheticFixtures(string(pwd), Force=true);
+buildtool test
+buildtool testall
 ```
 
-This command works on Windows&reg; and Linux&reg; when `Rscript` is on `PATH`. Set
-`RDATA_RSCRIPT` to the full executable path when it is not.
+The default task excludes Slow-tagged tests. Testall includes them. Results are
+written under public/ as local build output, not public-facing documentation.
+Keep detailed validation, coverage, review, and release records separately.
 
-## Validate and package
-
-For a complete suite with JUnit and coverage reports, run:
+On R2023a, use a disposable checkout and create a project before testing:
 
 ```matlab
-addpath("tools")
-results = runValidation;
+project = matlab.project.createProject(Folder=pwd, Name="rdatareader");
+addPath(project, fullfile(pwd,"tbx","rdatareader"));
+addPath(project, fullfile(pwd,"tbx","doc"));
+addPath(project, fullfile(pwd,"tests"));
 ```
 
-This runs each test once. Coverage is measured on the fast suite; the large
-downloaded smoke test runs separately without coverage instrumentation.
+Before building static help, install the development-only Python&reg; dependency:
 
-On earlier versions, use a disposable source checkout: this command creates a local
-project because that release cannot open TOML project definitions. CI tests
-R2025a and R2026b on Windows and Linux. See
-[compatibility and validation](docs/COMPATIBILITY.md).
+```text
+python -m pip install -r tools/requirements-build.txt
+```
 
-For a release build in R2026b:
+Build version 0.2.0 from the R2026b project:
 
 ```matlab
-openProject("matlab.toml")
-setenv("RDATAREADER_VERSION", "v0.1.0")
+setenv("RDATAREADER_VERSION","v0.2.0")
 buildtool archive
 ```
 
-Before building, install the static-help dependency with
-`python -m pip install -r tools/requirements-build.txt`. The build runs the full
-test suite and static analysis, generates help locally, and creates
-`releases/rDataReader.mltbx`. Python&reg; and markdown-it-py are build dependencies
-only. Generated help uses this repository's stylesheet; no converter code,
-third-party CSS, or JavaScript is packaged. Set `RDATA_PYTHON` if the Python
-executable is not named `python` on PATH.
+Version 0.2.0 is the build default. RDATAREADER_VERSION can override it for a
+subsequent explicit release build. The archive task runs the complete tests and
+static checks, generates help, and writes releases/rDataReader.mltbx. It stamps
+tools/Contents.inc into the generated runtime Contents.m; the toolbox identity
+UUID remains fixed across versions. Set RDATA_PYTHON if Python has another name.
 
-The archive explicitly includes runtime code, help, `README.md`, `LICENSE.txt`,
-and `SECURITY.md`. The help build generates the package README from the
-repository README and resolves its relative links to public URLs. Packaging
-sets `ToolboxOptions.Readme` to that included file so File Exchange can read
-the package description. Generated/downloaded datasets and test code are excluded.
-Never save third-party numeric output into the distributed Getting Started
-Live Script. Help generation does not execute examples. Run examples locally
-to validate them without saving their output.
+## Publication of the validated archive
 
-Check the actual archive with
-`python tools/verify_package.py releases/rDataReader.mltbx`.
-This checks the included README, its package metadata reference, and its links
-as well as the runtime, help, license, and security files.
-The tag workflow verifies the archive, creates the GitHub&reg; release, and attaches the package. Test
-reports are workflow artifacts; GitHub Pages is not required.
+Use the [release checklist](tools/RELEASE_CHECKLIST.md). After building, record the
+source commit and archive SHA-256, verify package contents, and validate installation
+against that exact archive. Preserve the resulting file unchanged for publication.
 
-To validate changes to release tooling, manually run the **Release** workflow
-and supply a version such as `v0.1.0`. A manual run exercises Python setup, the
-full toolbox build, and package verification, then uploads a `toolbox-validation`
-artifact. It does not create or update a release. Only a version-tag push
-publishes the package. The ordinary **Test** workflow does not exercise the
-Python setup step used for release builds.
+Publishing is a separate authorized action. Promote reviewed source into the
+existing public checkout while preserving its history. Verify the recorded archive
+hash immediately before upload; upload that file as rDataReader.mltbx with the
+prepared user-facing release notes. Do not rebuild an archive after validation or
+use a new CI build as the release asset. This repository has no tag-triggered
+release-build workflow. GitHub&reg; release creation and asset upload are explicit
+operations using the approved source/tag and the retained validated artifact.
 
-## Repository layout
-
-The installer contains the reader and its help. The source repository also
-contains the files needed to test and reproduce a release:
+## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `tbx/` | Reader functions and installed documentation |
-| `docs/` | Repository guides, release notes, and the overview diagram |
-| `tests/` | Regression tests, fixture generators, and validation downloads |
-| `tools/` | Build/validation helpers, release checklist, Contents template, and Python build requirements |
-| `buildfile.m` | Build-tool entry point for testing and packaging |
-| `matlab.toml` | Development project paths and test folders |
-| `.github/` | Automated tests, release publishing, and dependency updates |
-| `.gitignore` | Excludes generated files and downloaded data from source control |
-| `.gitattributes` | Consistent text line endings across platforms |
+| tbx/ | Distributable reader and help |
+| docs/ | Requirements, functional guides, and release notes |
+| tests/ | Regression tests and development fixture/benchmark tools |
+| tools/ | Build helpers, Contents template, and release checklist |
+| buildfile.m | Testing and packaging entry point |
+| matlab.toml | Development paths and test folders |
+| .github/ | Routine source tests and dependency update configuration |
 
-`tools/Contents.inc` is a build template, not a file that users run. The release
-build stamps it with the version/date to create `tbx/rdatareader/Contents.m`,
-which provides MATLAB's function and version listing. Only the generated
-Contents.m is installed with the toolbox.
-
-## Model object scope
-
-[Model object support](docs/MODEL_ADAPTERS.md) describes the current limits of model
-data import. Validate changes to that behavior against the originating
-application, with explicit class/version and missing-value coverage.
-
-## Handoff Checklist
-
-Use the [release checklist](tools/RELEASE_CHECKLIST.md) before tagging a release.
-
-- run `buildtool test`
-- update the README support matrix when behavior changes
-- update examples or troubleshooting notes when user-facing behavior changes
+No generated datasets, test results, internal notes, credentials, or agent tooling
+belong in release archives. Getting Started and generated help must not retain
+saved third-party outputs. Build help without executing the examples.
 
 <!-- Copyright 2026 The MathWorks, Inc. -->

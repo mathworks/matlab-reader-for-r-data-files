@@ -13,7 +13,7 @@ classdef realWorldCorpusTest < matlab.unittest.TestCase
             manifest = fullfile(currentProject().RootFolder, ...
                 "tests", "testdata", "corpus", "manifest.json");
             testCase.verifyThat(manifest, matlab.unittest.constraints.IsFile)
-            testCase.Manifest = readstruct(manifest);
+            testCase.Manifest = jsondecode(fileread(manifest));
         end
     end
 

@@ -77,6 +77,42 @@ requiredFiles = [
     fullfile(fixtureRoot, "rds", "posixct_london.rds")
     fullfile(fixtureRoot, "rds", "posixct_utc.rds")
     fullfile(fixtureRoot, "rds", "posixlt_object.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_xdr_v2.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_xdr_v3.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_native_v2.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_native_v3.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_gzip_v2.rds")
+    fullfile(fixtureRoot, "rds", "parser_records_gzip_v3.rds")
+    fullfile(fixtureRoot, "rdata", "parser_workspace.rda")
+    fullfile(fixtureRoot, "rds", "metadata_tree.rds")
+    fullfile(fixtureRoot, "rds", "metadata_matrix.rds")
+    fullfile(fixtureRoot, "rds", "metadata_partial_names.rds")
+    fullfile(fixtureRoot, "rds", "metadata_list_column.rds")
+    fullfile(fixtureRoot, "rds", "metadata_nested_table.rds")
+    fullfile(fixtureRoot, "rds", "metadata_labels.rds")
+    fullfile(fixtureRoot, "rds", "metadata_inert_attribute.rds")
+    fullfile(fixtureRoot, "rds", "metadata_unicode.rds")
+    fullfile(fixtureRoot, "rds", "metadata_snapshot.rds")
+    fullfile(fixtureRoot, "rds", "class_custom_numeric.rds")
+    fullfile(fixtureRoot, "rds", "class_custom_model.rds")
+    fullfile(fixtureRoot, "rds", "class_custom_mix.rds")
+    fullfile(fixtureRoot, "rds", "class_indexed_ts.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_date.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_frame.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_integer64.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_posixct.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_posixlt.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_difftime.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_factor.rds")
+    fullfile(fixtureRoot, "rds", "class_invalid_sparse.rds")
+    fullfile(fixtureRoot, "rds", "ts_quarterly.rds")
+    fullfile(fixtureRoot, "rds", "ts_monthly.rds")
+    fullfile(fixtureRoot, "rds", "ts_noncalendar.rds")
+    fullfile(fixtureRoot, "rds", "ts_invalid_tsp.rds")
+    fullfile(fixtureRoot, "rds", "class_indexed_unknown.rds")
+    fullfile(fixtureRoot, "rdata", "ts_workspace.rda")
+    fullfile(fixtureRoot, "rdata", "class_workspace.rda")
+    fullfile(fixtureRoot, "rdata", "metadata_workspace.rda")
     fullfile(fixtureRoot, "rds", "raw_vector.rds")
     fullfile(fixtureRoot, "rds", "real_vector.rds")
     fullfile(fixtureRoot, "rds", "simple_data_frame.rds")
@@ -88,5 +124,15 @@ requiredFiles = [
     fullfile(fixtureRoot, "rdata", "primitive_workspace_v2.rda")
     fullfile(fixtureRoot, "rdata", "single_table_workspace.rda")
 ];
+tsIds = ["ts_quarterly", "ts_monthly", "ts_annual", "ts_noncalendar", "ts_integer", ...
+    "ts_one_column", "ts_one_row", "ts_long"];
+variants = reshape(tsIds(:) + ["", "_v2"] + ".rds", [], 1);
+requiredFiles = [requiredFiles; fullfile(fixtureRoot, "rds", variants); ...
+    fullfile(fixtureRoot, "rds", ["ts_off_grid.rds"; "ts_huge_calendar.rds"; "ts_invalid_frequency.rds"; "ts_empty.rds"])];
 tf = all(isfile(requiredFiles));
+frameIds = ["frame_matrix_col", "frame_matrix_first", "frame_zero_rows", "frame_zero_columns", ...
+    "frame_zero_width_col", "frame_named_list_col", "frame_bad_heights", "frame_rank_one", ...
+    "frame_compact_negative", "frame_compact_positive", "frame_duplicate_rows", "frame_missing_rows", ...
+    "frame_row_limit", "frame_no_rows", "frame_no_rows_empty"];
+tf = tf && all(isfile(fullfile(fixtureRoot, "rds", frameIds + ".rds")));
 end

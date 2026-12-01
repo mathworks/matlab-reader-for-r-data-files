@@ -245,7 +245,7 @@ classdef convertListDiagnosticsTest < matlab.unittest.TestCase
             writeMinimalRdsStream(fixture, "X", payloadBytes)
             testCase.addTeardown(@() delete(fixture));
 
-            testCase.verifyError(@() readrds(fixture), "rdata:UnsupportedRType")
+            testCase.verifyError(@() readrds(fixture), "rdata:UnsupportedSerializationType")
         end
 
         function testCsvWithRdsExtensionDiagnostic(testCase)

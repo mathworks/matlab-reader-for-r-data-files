@@ -14,16 +14,37 @@ function [workspace, metadata] = readrdata(filename, options)
 %   representation for R integer vectors. INTEGERTYPE must be:
 %       "double" - (default) Return doubles and represent R NA as NaN.
 %       "int32"  - Return int32 values, including the R NA sentinel.
+%   R integer64 uses bit-encoded REALSXP and always returns exact int64,
+%   including intmin("int64") for R NA. INTEGERTYPE does not change it.
 %
 %   S = READRDATA(...,PreserveUnsupported=MODE) also controls unsupported
 %   R objects. MODE must be:
 %       "error"  - (default) Throw an error.
 %       "opaque" - Return a diagnostic placeholder structure.
 %       "raw"    - Return the unstable internal parsed representation.
+%   These modes require a complete parsed record. Unknown wire layouts
+%   raise rdata:UnsupportedSerializationType in every mode. Runtime
+%   references remain inert IDs. Opaque diagnostics include ReasonCode.
 %
 %   S = READRDATA(...,AttachMetadata=TF) also controls table metadata.
 %   TF is true by default. When TF is false, READRDATA omits metadata from
 %   all converted tables but does not change the METADATA output.
+%
+%   [...] = READRDATA(...,MetadataDetail=DETAIL) also selects metadata depth.
+%   DETAIL must be "summary" (default) or "full". Full detail adds ordered
+%   source trees in METADATA.Objects, including attributes and child masks.
+%   It remains available when AttachMetadata=false.
+%
+%   [...] = READRDATA(...,TsTimeBasis=BASIS) also interprets ts/mts indexes.
+%   BASIS is "numeric" (default) or explicit "calendar" period starts for
+%   validated annual, quarterly, or monthly series.
+%   Supported xts/zoo indexes retain declared date/time units or numeric
+%   coordinates. TsTimeBasis applies only to ts/mts.
+%
+%   [...] = READRDATA(...,UnmappedClassAction=ACTION) also selects handling
+%   of benign unmapped classes. ACTION is "warn" (default), "error", or
+%   "storage". Warn aggregates classes/paths once; storage keeps data
+%   without the warning. Unsafe encodings and corruption still fail.
 %
 %   METADATA is a scalar structure. Its file fields are Filename,
 %   FileType, Compression, SerializationFormat, SerializationVersion,
@@ -38,8 +59,8 @@ function [workspace, metadata] = readrdata(filename, options)
 %   With TextType="cellstr", R missing and empty strings both become ''.
 %   For a saved top-level character vector, use
 %   METADATA.Objects(k).Missing to distinguish them. For a direct table
-%   variable, use its MissingMask. Nested character vectors in ordinary
-%   lists do not expose a corresponding mask. Missing masks also preserve
+%   variable, use its MissingMask. Full metadata exposes masks for nested
+%   character vectors through Children. Missing masks also preserve
 %   lossy logical, integer, real, and complex missing-value conversions
 %   where applicable.
 %
@@ -58,22 +79,24 @@ arguments
     options.PreserveUnsupported (1,1) string ...
         {mustBeMember(options.PreserveUnsupported, ["error", "opaque", "raw"])} = "error"
     options.AttachMetadata (1,1) logical = true
+    options.TsTimeBasis (1,1) string {mustBeMember(options.TsTimeBasis, ["numeric", "calendar"])} = "numeric"
+    options.MetadataDetail (1,1) string {mustBeMember(options.MetadataDetail, ["summary", "full"])} = "summary"
+    options.UnmappedClassAction (1,1) string ...
+        {mustBeMember(options.UnmappedClassAction, ["warn", "error", "storage"])} = "warn"
 end
 
 options.Limits = rdata.internal.defaultLimits();
 parsed = rdata.internal.parseRFile(filename, options, "RData");
+options.State = parsed.State;
+options.FileInfo = parsed.FileInfo;
 
 objects = parsed.Objects(:);
 names = [objects.Name].';
 
 % Workspace dictionary
-workspace = rdata.internal.convertNamedObjects( ...
-    {objects.Object}.', names, options);
-
 if nargout > 1
-    % make metadata
-    objectMetadata = arrayfun(@(object) rdata.internal.makeMetadata( ...
-        object.Object, parsed.FileInfo, object.Name), objects);
+    [workspace, nodes] = rdata.internal.convertNamedObjects({objects.Object}.', names, options);
+    objectMetadata = [nodes{:}];
 
     metadata = struct( ...
         Filename=parsed.FileInfo.Filename, ...
@@ -85,6 +108,9 @@ if nargout > 1
         MinReaderVersion=parsed.FileInfo.MinReaderVersion, ...
         NativeEncoding=parsed.FileInfo.NativeEncoding, ...
         Objects=objectMetadata);
+else
+    workspace = rdata.internal.convertNamedObjects({objects.Object}.', names, options);
 end
+rdata.internal.emitClassWarnings(options)
 
 end

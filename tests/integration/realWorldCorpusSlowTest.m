@@ -8,7 +8,7 @@ classdef realWorldCorpusSlowTest < matlab.unittest.TestCase
             rdata.test.downloadValidationCorpus(IncludeSlow = true);
             manifestFile = fullfile(currentProject().RootFolder, ...
                 "tests", "testdata", "corpus", "manifest.json");
-            manifest = readstruct(manifestFile);
+            manifest = jsondecode(fileread(manifestFile));
             fixture = findFixture(manifest, "zenodo-agrimonia");
             rfile = fullfile(string(manifest.root), ...
                 string(fixture.r_serialized_files(1).relative_path));

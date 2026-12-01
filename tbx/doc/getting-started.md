@@ -4,6 +4,12 @@ Import R&reg; data into MATLAB&reg; as tables, arrays, or dictionaries. These
 examples download public data from the AER package when run. The toolbox does
 not distribute the downloaded data or saved numeric output.
 
+## Requirements
+
+- MATLAB R2023a or later
+- Windows, Linux, or macOS
+- No additional MATLAB products or third-party software required
+
 ## Import a table from a URL
 
 ```matlab
@@ -24,6 +30,10 @@ head(workspace{"USMacroSW"})
 ```
 
 ## Inspect missing-value metadata
+
+The macroeconomic series retains R's numeric time coordinates in its `Index`
+column. Use `TsTimeBasis="calendar"` explicitly for supported calendar
+period-start dates; dates are not inferred from the numeric coordinate alone.
 
 ```matlab
 metadata = T.Properties.CustomProperties.RDataVariableMetadata;

@@ -1,11 +1,17 @@
 function plan = buildfile
 % Copyright 2026 The MathWorks, Inc.
 
+if isempty(meta.class.fromName("matlab.buildtool.tasks.TestTask"))
+    plan = buildplan({@testTask, @testallTask});
+    plan.DefaultTasks = "test";
+    return
+end
+
 import matlab.buildtool.tasks.*
 import matlab.unittest.selectors.*
 import matlab.unittest.TestSuite
 
-plan = buildplan(localfunctions);
+plan = buildplan({@generatecontentsTask, @archiveTask, @docTask, @perftestTask});
 
 plan("clean") = CleanTask;
 plan("check") = CodeIssuesTask;
@@ -30,6 +36,39 @@ plan("archive").Outputs = fullfile("releases", "rDataReader.mltbx");
 
 plan.DefaultTasks = ["check" "test"];
 
+end
+
+function testTask(~)
+runCompatibilityTests(false)
+end
+
+function testallTask(~)
+runCompatibilityTests(true)
+end
+
+function runCompatibilityTests(includeSlow)
+suite = testsuite("tests", IncludingSubfolders=true);
+if ~includeSlow
+    suite = suite.selectIf(~matlab.unittest.selectors.HasTag("Slow"));
+end
+if ~isfolder("public")
+    mkdir("public")
+end
+runner = matlab.unittest.TestRunner.withTextOutput;
+runner.addPlugin(matlab.unittest.plugins.DiagnosticsRecordingPlugin);
+runner.addPlugin(matlab.unittest.plugins.XMLPlugin.producingJUnitFormat( ...
+    fullfile("public", "testresults.xml")));
+results = runner.run(suite);
+save(fullfile("public", "testresults.mat"), "results")
+summary = struct(Total=numel(results), Passed=sum([results.Passed]), ...
+    Failed=sum([results.Failed]), Incomplete=sum([results.Incomplete]), ...
+    MATLAB=version, OS=computer);
+fileId = fopen(fullfile("public", "testresults.json"), "w");
+assert(fileId >= 0, "Cannot write compatibility test summary.")
+cleanup = onCleanup(@() fclose(fileId));
+fprintf(fileId, "%s", jsonencode(summary, PrettyPrint=true));
+disp(summary)
+assertSuccess(results)
 end
 
 function generatecontentsTask(~)
@@ -59,6 +98,10 @@ function archiveTask(~)
 projectRoot = currentProject().RootFolder;
 packageRoot = fullfile(projectRoot, "tbx");
 
+for supportFile = ["LICENSE.txt", "SECURITY.md"]
+    copyfile(fullfile(projectRoot, supportFile), fullfile(packageRoot, supportFile))
+end
+
 opts = matlab.addons.toolbox.ToolboxOptions(packageRoot, ...
     "246c70da-75ae-49a6-a15d-2867a43eb24a");
 
@@ -76,6 +119,7 @@ opts.PackageName = "rdatareader";
 opts.ToolboxName = "MATLAB Reader for R Data Files";
 opts.ToolboxVersion = releaseVersion();
 opts.MinimumMatlabRelease = "R2023a";
+opts.SupportedPlatforms = struct(Win64=true, Glnxa64=true, Mac=true, MatlabOnline=true);
 opts.Readme = fullfile(packageRoot, "README.md");
 opts.ToolboxGettingStartedGuide = fullfile(packageRoot, "doc", "mfiles", "GettingStarted.m");
 opts.ToolboxMatlabPath = [fullfile(packageRoot, "rdatareader"), fullfile(packageRoot, "doc")];
@@ -91,8 +135,7 @@ end
 function version = releaseVersion()
 version = string(getenv("RDATAREADER_VERSION"));
 if strlength(version) == 0
-    error("rdata:MissingReleaseVersion", ...
-        "Set RDATAREADER_VERSION to a release tag such as v1.2.3.")
+    version = "0.2.0";
 end
 if startsWith(version, "v")
     version = extractAfter(version, 1);

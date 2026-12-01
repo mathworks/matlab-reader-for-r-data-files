@@ -11,8 +11,13 @@ and dictionaries, with metadata that records missing values and R attributes.
 
 ## Install
 
-Requires MATLAB R2023a or later. No R, Java&reg;, or Git&trade;
-installation is required at runtime.
+Requirements:
+
+- MATLAB R2023a or later
+- Windows, Linux, or macOS
+- No additional MATLAB products or third-party software required
+
+R, Java&reg;, and Git&trade; are not needed at runtime.
 
 For MATLAB R2026b or later, install directly from MATLAB with:
 
@@ -67,13 +72,20 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
 | R data | MATLAB representation |
 | --- | --- |
 | Logical, integer, real, complex, and raw vectors | Logical, double, complex, and `uint8` arrays; integers optionally stored as `int32` |
+| bit64 integer64 vectors | Exact `int64` arrays; missing values retain the reserved minimum-int64 sentinel |
+| Base R ts and mts | Indexed tables by default; explicit calendar-period timetables for supported frequencies |
 | Character vectors | String arrays; optional cell arrays of character vectors |
 | Matrices and arrays | Arrays that preserve the R dimensions |
 | Factors and ordered factors | Categorical arrays that preserve levels and ordering |
 | Date, POSIXct, and difftime values | `datetime` and `duration` arrays |
+| Balanced POSIXlt civil-time values | Datetimes when offsets or supported zone rules establish unique instants; [date/time scope](tbx/doc/date-time-values.md) |
 | Data frames and tibble-like objects | Tables; optional timetables through `rdata2table` |
+| data.table and tsibble | Tables retaining declared keys, indexes, panel rows, and interval metadata; [package table scope](tbx/doc/package-tables.md) |
+| `Matrix::dgCMatrix` | Sparse double matrices with validated CSC structure and stored-entry masks; [sparse details](tbx/doc/sparse-matrices.md) |
+| `xts`, `zoo`, and `zooreg` | Tables/timetables retaining supported numeric, Date, POSIXct, and zoo yearmon/yearqtr indexes; [index policies](tbx/doc/time-series.md) |
 | Named lists and workspaces | Dictionaries that preserve the original R names |
 | Unnamed lists | Cell arrays |
+| Base compact integer/real ALTREP and verified integer/real wrappers | Exact registered storage type, bounded expansion, and source identity metadata; [ALTREP scope](tbx/doc/alternative-vectors.md) |
 
 - Reads `.rds`, `.rda`, and `.RData` files using binary XDR or native binary
   serialization (versions 2 and 3). Supports uncompressed and gzip-compressed files.
@@ -94,24 +106,14 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
 - Files are processed in memory. Large compressed files can require
   substantially more memory than their on-disk size.
 
-See [compatibility and validation](docs/COMPATIBILITY.md),
+See [requirements and compatibility](docs/COMPATIBILITY.md),
 [troubleshooting](docs/TROUBLESHOOTING.md), and
 [release notes](docs/RELEASE_NOTES.md).
 
-## Development and testing
+## Development
 
-The development project and release build require MATLAB R2026b. Generating
-test fixtures and running oracle tests also require `Rscript`. To run the
-default test suite, start from the repository root:
-
-```matlab
-openProject("matlab.toml")
-buildtool test
-```
-
-Run `buildtool testall` for the complete suite. CI saves test and coverage
-reports as workflow artifacts. See [DEVELOPMENT.md](DEVELOPMENT.md) for release
-builds and testing on the minimum runtime release.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for source setup, tests, and build instructions.
+Development tools and fixture packages are separate from runtime requirements.
 
 External pull requests are currently not accepted. Report reproducible bugs through
 [GitHub&reg; issues](https://github.com/mathworks/matlab-reader-for-r-data-files/issues).

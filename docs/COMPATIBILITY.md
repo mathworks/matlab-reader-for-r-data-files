@@ -1,53 +1,62 @@
-# Compatibility and Validation
+# Requirements and Compatibility
 
-The runtime reader requires MATLAB&reg; R2023a or later. It uses MATLAB only;
-R&reg; is used for development fixtures and oracle comparisons. The TOML
-project, help generation, and toolbox build require R2026b.
+MATLAB&reg; Reader for R&reg; Data Files is implemented entirely in MATLAB.
 
-## Validation matrix
+## Requirements
 
-The version 0.1.0 GitHub&reg; validation passed on Windows&reg; and Linux&reg;
-with released R2025a and R2026b builds on 23 October 2026:
+- MATLAB R2023a or later
+- Windows, Linux, or macOS
+- No additional MATLAB products or third-party software required
 
-| MATLAB build | Platform | Passed | Failed | Incomplete |
-| --- | --- | ---: | ---: | ---: |
-| R2025a Update 1 / 25.1.0.2973910 | Windows | 157 | 0 | 0 |
-| R2025a Update 1 / 25.1.0.2973910 | Linux | 157 | 0 | 0 |
-| R2026b / 26.2.0.3386108 | Windows | 157 | 0 | 0 |
-| R2026b / 26.2.0.3386108 | Linux | 157 | 0 | 0 |
+R is not required to import data. The same MATLAB reader handles supported
+files across platforms without external executables or compiled extensions.
 
-See the [completed validation matrix](https://github.com/mathworks/matlab-reader-for-r-data-files/actions/runs/39948867182)
-and [release build](https://github.com/mathworks/matlab-reader-for-r-data-files/actions/runs/39951352447).
-These results describe version 0.1.0; check the latest workflow run for later
-changes.
+## File formats
 
-Run `addpath("tools"); runValidation` from a source checkout to generate
-`public/validation.json`, JUnit results, and coverage XML. On R2025a use a
-disposable checkout, because the helper creates a local project definition.
+The reader supports binary XDR and native R serialization, versions 2 and 3,
+in `.rds`, `.rda`, `.RData`, and `.Rdata` files. File type and compression are
+detected from the contents. Uncompressed and gzip files are supported.
+ASCII serialization and bzip2/xz compression are detected but unsupported.
 
-## Format coverage
+## Data and class support
 
-The suite covers binary XDR and native serialization, versions 2 and 3,
-uncompressed/gzip files, missing values, arrays, factors, dates, tables,
-lists, references, and unsupported-object diagnostics. Rejected compression
-and serialization formats are tested. Duplicate names and timetable metadata
-have 13 explicit regression cases. The suite also includes public-corpus checks,
-the large Zenodo smoke test, million-element arrays, and a million-row table.
+Common analytical data convert to MATLAB arrays, strings, categoricals,
+datetimes, durations, tables, timetables, sparse matrices, and dictionaries.
+Supported representations include:
 
-Local R2026b validation measured 855/936 covered lines (91.35%) and 81.04%
-branch coverage. CI collects coverage on the fast suite and runs the large
-smoke test separately without coverage instrumentation; each test runs once.
+- Logical, integer, real, complex, character, and raw vectors and arrays.
+- Factors, dates, POSIXct, supported POSIXlt, and difftime values.
+- Lists, data frames, tibbles, and supported data.table/tsibble representations.
+- Base R ts/mts and supported xts/zoo/zooreg indexes, including period types.
+- Exact bit64 integer64 values and Matrix dgCMatrix sparse storage.
+- Selected verified ALTREP representations.
 
-Large-vector and table tests verify correctness; their ordinary test results
-are not timing benchmarks. Use the separate performance task for timings.
-macOS&reg; is not in the current validation matrix.
+Support depends on the stored representation and class semantics. See
+[time series](../tbx/doc/time-series.md),
+[date/time values](../tbx/doc/date-time-values.md),
+[package tables](../tbx/doc/package-tables.md),
+[sparse matrices](../tbx/doc/sparse-matrices.md), and
+[alternative vectors](../tbx/doc/alternative-vectors.md) for class-specific limits.
 
-## Package validation
+## Preservation and limitations
 
-The toolbox was installed and used to import a synthetic data frame with the
-source project closed. The release workflow verifies that the package includes
-the BSD license, security statement, static HTML help, search index, and
-Getting Started script without saved third-party output. Downloaded datasets
-and development-only files are excluded from the installer.
+Source NA/NaN distinctions, class vectors, encodings, dimensions, names, and
+attributes are retained in metadata where supported. Some MATLAB conversions
+are lossy; use source missing masks to distinguish those cases. Detailed
+metadata is optional, and unsupported class behavior can be rejected or
+reported as retained storage according to the selected conversion policy.
+
+R functions, environments, promises, external pointers, and other runtime
+objects are never reconstructed or executed. Opaque placeholders describe
+unsupported complete records; raw output is an unstable diagnostic format.
+Unknown serialization layouts fail during parsing. Model data import does
+not create executable prediction models; see [model scope](MODEL_ADAPTERS.md).
+
+Files are processed in memory with bounded decompression and independent
+byte, element, depth, reference, and allocation limits. A file below one
+limit can still exceed another limit or available memory. Large compressed
+files can take substantially longer than native decompression and can use
+much more memory than their on-disk size. See [resource limits](RESOURCE_LIMITS.md)
+and [performance considerations](../tests/performance/README.md).
 
 <!-- Copyright 2026 The MathWorks, Inc. -->

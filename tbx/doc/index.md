@@ -4,6 +4,12 @@ Import serialized R&reg; data files into MATLAB&reg; without running R at import
 The reader supports RDS files containing one object and RData or RDA workspace
 files containing named objects.
 
+## Requirements
+
+- MATLAB R2023a or later
+- Windows, Linux, or macOS
+- No additional MATLAB products or third-party software required
+
 ## Start Here
 
 - [Getting Started](getting-started.md) downloads example data when run.

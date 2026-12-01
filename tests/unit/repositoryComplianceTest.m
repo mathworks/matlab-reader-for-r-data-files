@@ -120,7 +120,8 @@ for k = 1:numel(patterns)
 end
 
 excludedFolders = ["public", ".git", ".buildtool", "releases", ...
-    fullfile("tests", "testdata", "corpus")];
+    fullfile("tests", "testdata", "corpus"), fullfile("tests", "testdata", "packages"), ...
+    fullfile("tests", "testdata", "gzip"), fullfile("tests", "testdata", "synthetic")];
 for k = 1:numel(excludedFolders)
     excludedPrefix = fullfile(projectRoot, excludedFolders(k)) + filesep;
     filenames = filenames(~startsWith(filenames, excludedPrefix));

@@ -25,7 +25,7 @@ saveRDS(obj, file = "data.rds", ascii = FALSE, version = 3)
 
 `rdata:UnsupportedRType` means the file contains an R runtime object that this
 reader does not reconstruct, such as a function, formula, environment, promise,
-external pointer, bytecode object, or package-specific object.
+external pointer, or package-specific object with a fully parsed layout.
 
 Use `rdatainfo(filename)` to inspect the file. If you still want to keep a
 placeholder for unsupported objects, use:
@@ -33,6 +33,25 @@ placeholder for unsupported objects, use:
 ```matlab
 x = readrds(filename, PreserveUnsupported="opaque");
 ```
+
+## Unsupported Serialization Layout
+
+`rdata:UnsupportedSerializationType` means the reader cannot establish the
+boundary of a record, such as bytecode, a persistent-hook record, or an unknown
+type. The error identifies its type, serialization version, and one-based byte
+position in the expanded input. Opaque and raw modes cannot recover that
+layout. When R is available, export the supported data components separately.
+See [serialization layouts](SERIALIZATION_LAYOUTS.md) for the supported inert
+records and reference behavior.
+
+## Resource Limits
+
+`rdata:DecompressedDataTooLarge` means total expanded input exceeded its bound,
+including concatenated gzip members or an uncompressed stream.
+`rdata:AllocationLimitExceeded` means the conservative allocation/work budget
+was exhausted. Invalid dimensions, logical codes, or factor codes are corruption
+errors and cannot be rescued with opaque mode. See
+[resource limits](RESOURCE_LIMITS.md) for the defaults and estimator scope.
 
 ## Missing Rscript During Tests
 

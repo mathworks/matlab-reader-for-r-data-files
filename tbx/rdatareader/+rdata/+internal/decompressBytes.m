@@ -1,71 +1,36 @@
-function bytes = decompressBytes(bytes, compression, limits)
-%DECOMPRESSBYTES Decompress supported whole-file compression wrappers.
+function bytes = decompressBytes(bytes, compression, limits, state)
+%decompressBytes - Decode supported wrappers with bounded output
+%   BYTES = decompressBytes(BYTES,COMPRESSION,LIMITS) decodes gzip members
+%   using MATLAB operations and checks expansion before every output write.
 
 % Copyright 2026 The MathWorks, Inc.
 
+arguments
+    bytes (1,:) uint8
+    compression (1,1) string
+    limits (1,1) struct
+    state = []
+end
+limits = rdata.internal.validateLimits(limits);
+if isempty(state)
+    state = rdata.internal.ParseState;
+    state.reserveAllocation(numel(bytes), limits)
+end
+if numel(bytes) > limits.MaxCompressedBytes
+    error("rdata:FileTooLarge", "Input bytes exceed the configured file limit.")
+end
 switch compression
     case "none"
-        return
+        if numel(bytes) > limits.MaxDecompressedBytes
+            error("rdata:DecompressedDataTooLarge", "Uncompressed data exceeds the configured expanded-byte limit.")
+        end
     case "gzip"
-        bytes = decompressGzip(bytes, limits);
+        decoder = rdata.internal.GzipDecoder(bytes, limits, state);
+        bytes = decoder.decode();
     case {"bzip2", "xz", "zstd"}
         error("rdata:UnsupportedCompression", ...
             "Compression type '%s' is detected but is not decoded by this reader.", compression)
     otherwise
         error("rdata:UnknownCompression", "Unknown compression type '%s'.", compression)
-end
-end
-
-function bytes = decompressGzip(bytes, limits)
-expectedSize = getGzipUncompressedSize(bytes);
-if ~isnan(expectedSize) && expectedSize > limits.MaxDecompressedBytes
-    error("rdata:DecompressedDataTooLarge", ...
-        "The gzip stream declares a decompressed byte stream above the configured limit.")
-end
-
-tempFolder = tempname(tempdir);
-mkdir(tempFolder)
-cleanup = onCleanup(@() removeTempFolder(tempFolder));
-
-gzipFile = fullfile(tempFolder, "input.gz");
-fileId = fopen(gzipFile, "wb");
-if fileId < 0
-    error("rdata:TempFileError", "Unable to create a temporary gzip file.")
-end
-fileCleanup = onCleanup(@() fclose(fileId));
-fwrite(fileId, bytes, "uint8");
-delete(fileCleanup)
-
-try
-    outputFiles = gunzip(gzipFile, tempFolder);
-catch exception
-    error("rdata:InvalidHeader", "Unable to decompress gzip data: %s.", exception.message)
-end
-
-bytes = rdata.internal.readFileBytes(outputFiles{1}, limits.MaxDecompressedBytes);
-if numel(bytes) > limits.MaxDecompressedBytes
-    error("rdata:DecompressedDataTooLarge", ...
-        "The decompressed byte stream exceeds the configured limit.")
-end
-end
-
-function expectedSize = getGzipUncompressedSize(bytes)
-expectedSize = NaN;
-if numel(bytes) < 4
-    return
-end
-
-% The final four gzip bytes are ISIZE: the uncompressed size modulo 2^32,
-% stored little-endian. It is an early guard, not a complete size proof.
-sizeBytes = uint32(bytes(end - 3:end));
-expectedSize = double(sizeBytes(1)) + ...
-    double(bitshift(sizeBytes(2), 8)) + ...
-    double(bitshift(sizeBytes(3), 16)) + ...
-    double(bitshift(sizeBytes(4), 24));
-end
-
-function removeTempFolder(tempFolder)
-if isfolder(tempFolder)
-    rmdir(tempFolder, "s")
 end
 end

@@ -1,51 +1,49 @@
-function envelope = parseRFileEnvelope(filename, limits)
-%PARSERFILEENVELOPE Read compression and serialization headers.
+function envelope = parseRFileEnvelope(filename, limits, state, sharedBuffer)
+%parseRFileEnvelope - Read headers using an optional shared byte buffer
+%   ENVELOPE = parseRFileEnvelope(FILE,LIMITS,STATE,SHARED) keeps a single
+%   expanded buffer when SHARED is true; direct callers retain legacy slices.
 
 % Copyright 2026 The MathWorks, Inc.
 
-originalBytes = rdata.internal.readFileBytes(filename, limits.MaxCompressedBytes);
+if nargin < 3
+    state = rdata.internal.ParseState;
+end
+if nargin < 4
+    sharedBuffer = false;
+end
+limits = rdata.internal.validateLimits(limits);
+originalBytes = rdata.internal.readFileBytes(filename, limits.MaxCompressedBytes, State=state, Limits=limits);
 compression = rdata.internal.detectCompression(originalBytes);
-bytes = rdata.internal.decompressBytes(originalBytes, compression, limits);
-
-[fileType, saveHeader, streamBytes] = splitSaveHeader(bytes, filename);
-[header, payloadBytes] = readSerializationHeader(streamBytes, filename);
-
-fileInfo = struct( ...
-    Filename=filename, ...
-    FileType=fileType, ...
-    Compression=compression, ...
-    SaveHeader=saveHeader, ...
-    SerializationFormat=header.Format, ...
-    SerializationVersion=header.Version, ...
-    WriterVersion=header.WriterVersion, ...
-    MinReaderVersion=header.MinReaderVersion, ...
-    NativeEncoding=header.NativeEncoding);
-
-envelope = struct( ...
-    FileInfo=fileInfo, ...
-    StreamBytes=streamBytes, ...
-    PayloadBytes=payloadBytes);
+bytes = rdata.internal.decompressBytes(originalBytes, compression, limits, state);
+[fileType, saveHeader, streamStart] = splitSaveHeader(bytes, filename);
+[header, payloadStart] = readSerializationHeader(bytes, streamStart, filename, limits, state);
+fileInfo = struct(Filename=filename, FileType=fileType, Compression=compression, SaveHeader=saveHeader, ...
+    SerializationFormat=header.Format, SerializationVersion=header.Version, WriterVersion=header.WriterVersion, ...
+    MinReaderVersion=header.MinReaderVersion, NativeEncoding=header.NativeEncoding, PayloadOffset=payloadStart - 1);
+streamBytes = uint8.empty(1, 0);
+payloadBytes = uint8.empty(1, 0);
+if ~sharedBuffer
+    state.reserveAllocation(3*numel(bytes), limits)
+    streamBytes = bytes(streamStart:end);
+    payloadBytes = bytes(payloadStart:end);
+end
+envelope = struct(FileInfo=fileInfo, StreamBytes=streamBytes, PayloadBytes=payloadBytes, ...
+    BufferBytes=bytes, PayloadStart=payloadStart);
 end
 
-function [fileType, saveHeader, streamBytes] = splitSaveHeader(bytes, filename)
+function [fileType, saveHeader, streamStart] = splitSaveHeader(bytes, filename)
 if isempty(bytes)
     error("rdata:InvalidHeader", "File is empty: %s.", filename)
 end
-
+firstLine = "";
 if numel(bytes) >= 5
     firstLine = string(native2unicode(bytes(1:5), "US-ASCII"));
-else
-    firstLine = "";
 end
-
-% R workspace files add a five-byte save header before the serialization
-% stream: RDXn for XDR, RDBn for native binary, and RDAn for ASCII payloads.
-if any(firstLine == ["RDX2" + newline, "RDX3" + newline, ...
-        "RDB2" + newline, "RDB3" + newline, ...
-        "RDA2" + newline, "RDA3" + newline])
+if any(firstLine == ["RDX2" + newline, "RDX3" + newline, "RDB2" + newline, ...
+        "RDB3" + newline, "RDA2" + newline, "RDA3" + newline])
     fileType = "RData";
     saveHeader = erase(firstLine, newline);
-    streamBytes = bytes(6:end);
+    streamStart = 6;
     if startsWith(saveHeader, "RDA")
         error("rdata:UnsupportedSerializationFormat", ...
             "ASCII R workspace save files are detected but not supported: %s.", filename)
@@ -53,22 +51,18 @@ if any(firstLine == ["RDX2" + newline, "RDX3" + newline, ...
 else
     fileType = "RDS";
     saveHeader = "";
-    streamBytes = bytes;
+    streamStart = 1;
 end
 end
 
-function [header, payloadBytes] = readSerializationHeader(streamBytes, filename)
-lineEnd = find(streamBytes == uint8(10), 1);
+function [header, payloadStart] = readSerializationHeader(bytes, streamStart, filename, limits, state)
+lineEnd = find(bytes(streamStart:min(streamStart + 15, numel(bytes))) == uint8(10), 1);
 if isempty(lineEnd)
     error("rdata:InvalidHeader", "File has a truncated R serialization header: %s.", filename)
 end
-
-formatBytes = streamBytes(1:lineEnd - 1);
+lineEnd = streamStart + lineEnd - 1;
+formatBytes = bytes(streamStart:lineEnd - 1);
 formatText = string(native2unicode(formatBytes(formatBytes ~= uint8(13)), "US-ASCII"));
-remainingBytes = streamBytes(lineEnd + 1:end);
-
-% R serialization streams begin with an ASCII format line: X for XDR,
-% A for ASCII, or B for native-endian binary.
 if formatText == "X"
     format = "XDR";
 elseif formatText == "A"
@@ -79,8 +73,8 @@ elseif formatText == "B"
 else
     error("rdata:InvalidHeader", "File does not contain a supported R serialization header: %s.", filename)
 end
-
-reader = rdata.internal.SerializationReader(remainingBytes, format);
+reader = rdata.internal.SerializationReader(bytes, format);
+reader.Position = lineEnd + 1;
 version = double(reader.readInt32());
 writerVersion = decodeRVersion(reader.readUInt32());
 minReaderVersion = decodeRVersion(reader.readUInt32());
@@ -88,24 +82,23 @@ if version ~= 2 && version ~= 3
     error("rdata:UnsupportedSerializationVersion", ...
         "Unsupported R serialization version %g in %s.", version, filename)
 end
-
 nativeEncoding = "";
 if version >= 3
     encodingLength = double(reader.readInt32());
     if encodingLength < 0
         error("rdata:InvalidLength", "Invalid native encoding length in %s.", filename)
     end
+    if encodingLength > limits.MaxStringBytes
+        error("rdata:StringTooLarge", "Native encoding name exceeds the configured string limit.")
+    end
+    reader.requireElements(encodingLength, 1);
+    state.reserveAllocation(8*encodingLength + 256, limits, "native-encoding-header")
     encodingBytes = reader.readBytes(encodingLength);
     nativeEncoding = string(native2unicode(encodingBytes, "UTF-8"));
 end
-
-header = struct( ...
-    Format=format, ...
-    Version=version, ...
-    WriterVersion=writerVersion, ...
-    MinReaderVersion=minReaderVersion, ...
-    NativeEncoding=nativeEncoding);
-payloadBytes = remainingBytes(reader.Position:end);
+header = struct(Format=format, Version=version, WriterVersion=writerVersion, ...
+    MinReaderVersion=minReaderVersion, NativeEncoding=nativeEncoding);
+payloadStart = reader.Position;
 end
 
 function versionText = decodeRVersion(packedVersion)
