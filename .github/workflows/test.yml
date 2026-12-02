@@ -33,7 +33,7 @@ jobs:
         with:
           release: ${{ matrix.release }}
       
-      - name: Setup project on older releases
+      - name: Run test suite on R2023a
         if: matrix.release == 'R2023a'
         uses: matlab-actions/run-command@v3
         with:
@@ -42,8 +42,10 @@ jobs:
             addPath(project, fullfile(pwd, "tbx", "rdatareader"));
             addPath(project, fullfile(pwd, "tbx", "doc"));
             addPath(project, fullfile(pwd, "tests"));
+            buildtool test
 
       - name: Run test suite
+        if: matrix.release != 'R2023a'
         uses: matlab-actions/run-build@v3
         with:
           tasks: test
