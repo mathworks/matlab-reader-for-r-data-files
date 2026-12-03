@@ -24,7 +24,8 @@ for (version in c(2L, 3L)) {
         xdr <- format != "native"
         compressed <- format == "gzip"
         suffix <- paste0(format, "_v", version)
-        for (name in names(objects)) {
+        fixture_names <- if (version == 3L && format == "xdr") names(objects) else "vector"
+        for (name in fixture_names) {
             path <- file.path(root, paste0(name, "_", suffix, ".rds"))
             con <- if (compressed) gzfile(path, "wb") else file(path, "wb")
             serialize(objects[[name]], con, ascii = FALSE, xdr = xdr, version = version)
@@ -36,14 +37,16 @@ for (version in c(2L, 3L)) {
             }
             if (name == "frame") stopifnot(identical(as.vector(as.character(readRDS(path)$ids)), text))
         }
-        path <- file.path(root, paste0("workspace_", suffix, ".rda"))
-        con <- if (compressed) gzfile(path, "wb") else file(path, "wb")
-        writeBin(charToRaw(paste0(if (xdr) "RDX" else "RDB", version, "\n")), con)
-        serialize(as.pairlist(list(ids = ids, mat = mat, frame = frame)), con,
-                  ascii = FALSE, xdr = xdr, version = version)
-        close(con)
-        loaded <- new.env(parent = baseenv())
-        load(path, envir = loaded)
-        stopifnot(identical(as.vector(as.character(loaded$ids)), text))
+        if (version == 3L) {
+            path <- file.path(root, paste0("workspace_", suffix, ".rda"))
+            con <- if (compressed) gzfile(path, "wb") else file(path, "wb")
+            writeBin(charToRaw(paste0(if (xdr) "RDX" else "RDB", version, "\n")), con)
+            serialize(as.pairlist(list(ids = ids, mat = mat, frame = frame)), con,
+                      ascii = FALSE, xdr = xdr, version = version)
+            close(con)
+            loaded <- new.env(parent = baseenv())
+            load(path, envir = loaded)
+            stopifnot(identical(as.vector(as.character(loaded$ids)), text))
+        }
     }
 }
