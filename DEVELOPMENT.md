@@ -10,7 +10,7 @@ from `develop` and submit a pull request targeting `develop`. Review and merge
 one feature at a time. When the selected features are ready for release,
 review `develop` into `main` before tagging.
 
-For this repository, CI runs on Linux with MATLAB R2026b and the TOML project.
+For this repository, CI runs on Linux with MATLAB R2023b and R2026b.
 R2023a remains the runtime minimum; R2023a validation is performed manually.
 Windows is not included in CI. These CI choices do not narrow runtime platform
 support. Do not add compatibility workarounds to the development build plan.
@@ -93,8 +93,9 @@ archive unchanged, rather than rebuilding it after approval. Do not tag a new
 release until that publication procedure is reviewed. GitHub&reg; publication
 remains a separate authorized action.
 
-The ordinary **Test** workflow checks source without publishing reports or
-release artifacts. Release-tooling changes are reviewed separately.
+The ordinary **Test** workflow checks source and uploads its generated test and
+coverage reports. Release artifacts and local validation records are separate;
+release-tooling changes are reviewed separately.
 
 ## Repository layout
 
