@@ -3,6 +3,18 @@
 This repository is scoped as a MATLAB&reg; reader for common analytical R&reg;
 data files. Keep changes aligned with the support matrix in `README.md`.
 
+## Feature review workflow
+
+Create `develop` from `main`. Start each feature on `feature/<feature-name>`
+from `develop` and submit a pull request targeting `develop`. Review and merge
+one feature at a time. When the selected features are ready for release,
+review `develop` into `main` before tagging.
+
+For this repository, CI runs on Linux with MATLAB R2026b and the TOML project.
+R2023a remains the runtime minimum; R2023a validation is performed manually.
+Windows is not included in CI. These CI choices do not narrow runtime platform
+support. Do not add compatibility workarounds to the development build plan.
+
 ## Development Setup
 
 Use MATLAB R2026b for the TOML project and release build. Runtime importing
@@ -37,20 +49,16 @@ This command works on Windows&reg; and Linux&reg; when `Rscript` is on `PATH`. S
 
 ## Validate and package
 
-For a complete suite with JUnit and coverage reports, run:
+Run tests from the R2026b TOML project through the build plan:
 
 ```matlab
-addpath("tools")
-results = runValidation;
+buildtool check test
+buildtool testall
 ```
 
-This runs each test once. Coverage is measured on the fast suite; the large
-downloaded smoke test runs separately without coverage instrumentation.
-
-On earlier versions, use a disposable source checkout: this command creates a local
-project because that release cannot open TOML project definitions. CI tests
-R2025a and R2026b on Windows and Linux. See
-[compatibility and validation](docs/COMPATIBILITY.md).
+The default suite excludes Slow-tagged tests; testall includes them. Keep
+detailed results and coverage records separate from public documentation.
+R2023a package/runtime checks are manual and do not use CI compatibility shims.
 
 For a release build in R2026b:
 
@@ -77,19 +85,16 @@ Never save third-party numeric output into the distributed Getting Started
 Live Script. Help generation does not execute examples. Run examples locally
 to validate them without saving their output.
 
-Check the actual archive with
-`python tools/verify_package.py releases/rDataReader.mltbx`.
-This checks the included README, its package metadata reference, and its links
-as well as the runtime, help, license, and security files.
-The tag workflow verifies the archive, creates the GitHub&reg; release, and attaches the package. Test
-reports are workflow artifacts; GitHub Pages is not required.
+Inspect the actual archive for the README, package metadata, working help links,
+runtime, license, and security statement before publication.
+The existing tag-driven release workflow requires a separate release-tooling
+review before the next release. Publication must use the retained, validated
+archive unchanged, rather than rebuilding it after approval. Do not tag a new
+release until that publication procedure is reviewed. GitHub&reg; publication
+remains a separate authorized action.
 
-To validate changes to release tooling, manually run the **Release** workflow
-and supply a version such as `v0.1.0`. A manual run exercises Python setup, the
-full toolbox build, and package verification, then uploads a `toolbox-validation`
-artifact. It does not create or update a release. Only a version-tag push
-publishes the package. The ordinary **Test** workflow does not exercise the
-Python setup step used for release builds.
+The ordinary **Test** workflow checks source without publishing reports or
+release artifacts. Release-tooling changes are reviewed separately.
 
 ## Repository layout
 
