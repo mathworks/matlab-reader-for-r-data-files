@@ -1,5 +1,10 @@
 # Release Notes
 
+## Unreleased
+
+- Import bit64 integer64 identifiers and counters as exact MATLAB int64 values,
+  preserving values above 2^53, the R NA sentinel, names, and dimensions.
+
 ## 0.1.1
 
 - Include the README and its package metadata reference in the toolbox for

@@ -14,6 +14,8 @@ function [value, metadata] = readrds(filename, options)
 %   representation for R integer vectors. INTEGERTYPE must be:
 %       "double" - (default) Return doubles and represent R NA as NaN.
 %       "int32"  - Return int32 values, including the R NA sentinel.
+%   R bit64 integer64 values always return exact int64, independently
+%   of INTEGERTYPE. intmin("int64") retains the R NA sentinel.
 %
 %   X = READRDS(...,PreserveUnsupported=MODE) also controls unsupported
 %   R objects. MODE must be:

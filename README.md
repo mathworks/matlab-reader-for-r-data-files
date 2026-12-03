@@ -68,6 +68,7 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
 | --- | --- |
 | Logical, integer, real, complex, and raw vectors | Logical, double, complex, and `uint8` arrays; integers optionally stored as `int32` |
 | Character vectors | String arrays; optional cell arrays of character vectors |
+| `bit64::integer64` values | Exact `int64` arrays; `intmin("int64")` retains the R NA sentinel |
 | Matrices and arrays | Arrays that preserve the R dimensions |
 | Factors and ordered factors | Categorical arrays that preserve levels and ordering |
 | Date, POSIXct, and difftime values | `datetime` and `duration` arrays |

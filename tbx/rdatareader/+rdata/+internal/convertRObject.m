@@ -3,6 +3,17 @@ function value = convertRObject(robj, options)
 
 % Copyright 2026 The MathWorks, Inc.
 
+if any(robj.RClass == "integer64")
+    if robj.Type ~= "REALSXP" || ~isa(robj.Value, "int64") || ...
+            nnz(robj.RClass == "integer64") ~= 1 || ...
+            any(~ismember(robj.RClass, ["integer64", "AsIs"]))
+        error("rdata:InvalidClassPayload", ...
+            "R integer64 requires bit-encoded REALSXP storage and compatible classes.")
+    end
+    value = applyDimensions(robj.Value, robj);
+    return
+end
+
 if isDateObject(robj)
     value = convertDate(robj);
     return

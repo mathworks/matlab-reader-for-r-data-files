@@ -254,6 +254,15 @@ attributes = parseAttributes(reader, info, context);
 robj = newRObject("REALSXP", value, info, attributes);
 robj.Missing = missing;
 robj = rdata.internal.applyKnownAttributes(robj);
+if any(robj.RClass == "integer64")
+    % bit64 stores signed integer bit patterns in the REALSXP payload.
+    words = typecast(reshape(rawBytes, 1, []), "int64");
+    if reader.Format == "XDR" && reader.HostEndian == "L"
+        words = swapbytes(words);
+    end
+    robj.Value = words(:);
+    robj.Missing = robj.Value == intmin("int64");
+end
 end
 
 function robj = parseComplexVector(reader, info, context)
