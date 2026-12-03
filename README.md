@@ -109,9 +109,8 @@ openProject("matlab.toml")
 buildtool test
 ```
 
-Run `buildtool testall` for the complete suite. CI saves test and coverage
-reports as workflow artifacts. See [DEVELOPMENT.md](DEVELOPMENT.md) for release
-builds and testing on the minimum runtime release.
+Run `buildtool testall` for the complete suite. See [DEVELOPMENT.md](DEVELOPMENT.md)
+for the feature-review workflow, Linux CI, and manual runtime-release checks.
 
 External pull requests are currently not accepted. Report reproducible bugs through
 [GitHub&reg; issues](https://github.com/mathworks/matlab-reader-for-r-data-files/issues).
