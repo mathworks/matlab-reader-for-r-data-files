@@ -19,6 +19,8 @@ if ~isempty(robj.Dimensions)
     valueSize = robj.Dimensions;
 elseif robj.Type == "VECSXP" && any(robj.RClass == "data.frame")
     valueSize = [inferDataFrameHeight(robj), numel(robj.Value)];
+elseif robj.Type == "VECSXP" && any(robj.RClass == "POSIXlt") && ~isempty(robj.Value)
+    valueSize = [numel(robj.Value{1}.Value), 1];
 elseif iscell(robj.Value)
     valueSize = [numel(robj.Value), 1];
 else
@@ -49,14 +51,15 @@ firstColumn = robj.Value{1};
 if ~isempty(firstColumn.Dimensions)
     height = double(firstColumn.Dimensions(1));
 else
-    height = numel(firstColumn.Value);
+    columnSize = inferSize(firstColumn);
+    height = columnSize(1);
 end
 end
 
 function tf = isSupported(robj)
 supportedTypes = ["NILSXP", "LGLSXP", "INTSXP", "REALSXP", "CPLXSXP", ...
     "RAWSXP", "STRSXP", "CHARSXP", "VECSXP"];
-tf = any(robj.Type == supportedTypes) && ~any(robj.RClass == "POSIXlt");
+tf = any(robj.Type == supportedTypes);
 end
 
 function attributeValue = getAttributeValue(robj, name)

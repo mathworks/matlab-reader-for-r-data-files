@@ -72,7 +72,7 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
 | Selected base R ALTREP vectors | Compact integer/real sequences and plain integer/real wrappers, preserving storage type and missing values |
 | Matrices and arrays | Arrays that preserve the R dimensions |
 | Factors and ordered factors | Categorical arrays that preserve levels and ordering |
-| Date, POSIXct, and difftime values | `datetime` and `duration` arrays |
+| Date, POSIXct, POSIXlt, and difftime values | `datetime` and `duration` arrays |
 | Data frames and tibble-like objects | Tables; optional timetables through `rdata2table` |
 | Named lists and workspaces | Dictionaries that preserve the original R names |
 | Unnamed lists | Cell arrays |
@@ -80,6 +80,10 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
 - Reads `.rds`, `.rda`, and `.RData` files using binary XDR or native binary
   serialization (versions 2 and 3). Supports uncompressed and gzip-compressed files.
 - ASCII serialization and bzip2, xz, and zstd compression are not supported.
+- Balanced POSIXlt civil times retain fractional seconds, missing values,
+  and stored UTC offsets, including repeated daylight-saving times. Regional
+  records without usable offsets, ragged or unbalanced components, and leap-second
+  values require conversion to POSIXct in R before saving.
 - Duplicate names are rejected. Table columns with empty, missing,
   or reserved names (`:`, `Properties`, `Row`, `Variables`) are rejected.
   Other names, including spaces and punctuation, are preserved unchanged.
