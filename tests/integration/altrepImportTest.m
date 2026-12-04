@@ -95,9 +95,7 @@ classdef altrepImportTest < matlab.unittest.TestCase
 end
 
 function file=sequenceFile(testCase,name,package,type,values)
-[~,~,endian]=computer;
-bytes=typecast(double(values),"uint8");
-if endian=='L', bytes=reshape(flipud(reshape(bytes,8,[])),1,[]); end
+bytes=xdrBytes(double(values));
 payload=[word(238),identityBytes(name,package,type),word(14),word(numel(values)),bytes,word(254)];
 file=recordFile(testCase,payload);
 end
@@ -119,6 +117,13 @@ bytes=[word(1),word(9),word(strlength(name)),uint8(char(name))];
 end
 
 function bytes=word(value)
-bytes=uint8([bitshift(uint32(value),-24),bitand(bitshift(uint32(value),-16),255), ...
-    bitand(bitshift(uint32(value),-8),255),bitand(uint32(value),255)]);
+bytes=xdrBytes(uint32(value));
+end
+
+function bytes=xdrBytes(value)
+[~,~,endian]=computer;
+if endian=='L'
+    value=swapbytes(value);
+end
+bytes=reshape(typecast(value,"uint8"),1,[]);
 end
