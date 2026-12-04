@@ -22,11 +22,19 @@ classdef altrepImportTest < matlab.unittest.TestCase
             testCase.Folder=folder.Folder;
             rscript=rdata.test.findRscript();
             testCase.assertNotEmpty(rscript)
+            versionCommand=rdata.test.quoteCommandArgument(rscript)+" --version";
+            [versionStatus,versionOutput]=system(versionCommand);
+            testCase.assertEqual(versionStatus,0, ...
+                "Unable to query Rscript version: " + string(versionOutput))
+            isR46=~isempty(regexp(versionOutput,"Rscript \(R\) version 4\.6\.\d+","once"));
+            testCase.assumeTrue(isR46, ...
+                "ALTREP import tests require R 4.6.x; selected Rscript reports: " + ...
+                strtrim(string(versionOutput)))
             script=fullfile(currentProject().RootFolder,"tests","tools","generateAltrepFixtures.R");
             command=rdata.test.quoteCommandArgument(rscript)+" "+ ...
                 rdata.test.quoteCommandArgument(script)+" "+rdata.test.quoteCommandArgument(testCase.Folder);
             [status,output]=system(command);
-            testCase.assertEqual(status,0,output)
+            testCase.assertEqual(status,0,"R fixture generation failed with: " + string(output))
         end
     end
 

@@ -99,9 +99,11 @@ end
 end
 
 function [adapter, storageType] = baseAltrepType(classInfo, version)
+import rdata.internal.RType
+
 items = cell(3, 1);
 node = classInfo;
-for k = 1:3
+for k = 1:numel(items)
     if node.Type ~= "LISTSXP" || node.Value.Tag.Type ~= "NILSXP" || ~isempty(node.Attributes)
         error("rdata:InvalidAltrepInfo", "ALTREP identity must be an untagged three-item pairlist.")
     end
@@ -118,24 +120,27 @@ for k = 1:2
     end
 end
 storage = items{3};
+validStorageCodes = int32([RType.LGLSXP, RType.INTSXP, RType.REALSXP, ...
+    RType.CPLXSXP, RType.STRSXP, RType.VECSXP, RType.RAWSXP]);
 if storage.Type ~= "INTSXP" || ~isscalar(storage.Value) || any(storage.Missing) || ...
-        ~ismember(storage.Value, [10 13 14 15 16 19 24])
+        ~ismember(storage.Value, validStorageCodes)
     error("rdata:InvalidAltrepInfo", "ALTREP storage must be one supported SEXPTYPE code.")
 end
 adapter = "unsupported";
 storageType = "";
 names = ["compact_intseq", "compact_realseq", "wrap_integer", "wrap_real"];
-codes = [13 14 13 14];
-index = find(names == string(items{1}.Value));
-if string(items{2}.Value) == "base" && ~isempty(index)
-    if storage.Value ~= codes(index)
+expectedTypes = [RType.INTSXP, RType.REALSXP, RType.INTSXP, RType.REALSXP];
+expectedCodes = int32(expectedTypes);
+className = string(items{1}.Value);
+packageName = string(items{2}.Value);
+index = find(names == className);
+if packageName == "base" && ~isempty(index)
+    expectedType = expectedTypes(index);
+    if storage.Value ~= expectedCodes(index)
         error("rdata:InvalidAltrepInfo", "ALTREP class and registered storage disagree.")
     end
-    adapter = names(index);
-    storageType = "REALSXP";
-    if storage.Value == 13
-        storageType = "INTSXP";
-    end
+    adapter = className;
+    storageType = string(expectedType);
 end
 end
 
