@@ -2,6 +2,8 @@ function [value, metadata] = readrds(filename, options)
 %READRDS - Read one object from an R serialized data file
 %   X = READRDS(FILENAME) reads an R serialized single-object file and
 %   converts supported R data objects to MATLAB values.
+%   Selected base ALTREP sequences and integer/real wrappers preserve their
+%   registered storage type. Unknown ALTREP implementations are unsupported.
 %
 %   [X,METADATA] = READRDS(...) also returns file and object metadata.
 %

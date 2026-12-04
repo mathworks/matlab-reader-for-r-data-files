@@ -86,45 +86,56 @@ function robj = parseAltrep(reader, info, context)
 classInfo = rdata.internal.parseSexp(reader, context);
 state = rdata.internal.parseSexp(reader, context);
 attributesObject = rdata.internal.parseSexp(reader, context);
-classNames = collectPairlistStrings(classInfo);
-
-if any(classNames == "compact_intseq") && state.Type == "REALSXP" && numel(state.Value) >= 3
-    attributes = attributesFromObject(attributesObject);
-    robj = materializeCompactIntseq(state, info, attributes, context.Options.Limits);
+[adapter, storageType] = baseAltrepType(classInfo, context.FileInfo.SerializationVersion);
+attributes = attributesFromObject(attributesObject);
+if ismember(adapter, ["compact_intseq", "compact_realseq"])
+    robj = materializeCompactSequence(state, storageType, info, attributes, context.Options.Limits);
+elseif ismember(adapter, ["wrap_integer", "wrap_real"])
+    robj = materializeWrapper(state, storageType, info, attributes);
 else
     robj = makeUnsupportedObject("ALTREP_SXP", info, emptyAttributes(), ...
         struct(ClassInfo=classInfo, State=state, AttributesObject=attributesObject));
 end
 end
 
-function classNames = collectPairlistStrings(node)
-numStrings = countPairlistStrings(node);
-classNames = strings(numStrings, 1);
-index = 1;
-while node.Type == "LISTSXP"
-    car = node.Value.Car;
-    if car.Type == "SYMSXP" || car.Type == "CHARSXP"
-        classNames(index) = string(car.Value);
-        index = index + 1;
-    elseif car.Type == "STRSXP"
-        values = car.Value(:);
-        classNames(index:index + numel(values) - 1) = values;
-        index = index + numel(values);
+function [adapter, storageType] = baseAltrepType(classInfo, version)
+items = cell(3, 1);
+node = classInfo;
+for k = 1:3
+    if node.Type ~= "LISTSXP" || node.Value.Tag.Type ~= "NILSXP" || ~isempty(node.Attributes)
+        error("rdata:InvalidAltrepInfo", "ALTREP identity must be an untagged three-item pairlist.")
     end
+    items{k} = node.Value.Car;
     node = node.Value.Cdr;
 end
+if node.Type ~= "NILSXP" || version ~= 3
+    error("rdata:InvalidAltrepInfo", "ALTREP identity boundary or serialization version is invalid.")
 end
-
-function numStrings = countPairlistStrings(node)
-numStrings = 0;
-while node.Type == "LISTSXP"
-    car = node.Value.Car;
-    if car.Type == "SYMSXP" || car.Type == "CHARSXP"
-        numStrings = numStrings + 1;
-    elseif car.Type == "STRSXP"
-        numStrings = numStrings + numel(car.Value);
+for k = 1:2
+    if ~ismember(items{k}.Type, ["SYMSXP", "CHARSXP", "STRSXP"]) || ...
+            ~isscalar(items{k}.Value) || ismissing(items{k}.Value) || strlength(string(items{k}.Value)) == 0
+        error("rdata:InvalidAltrepInfo", "ALTREP class/package names must be nonempty scalars.")
     end
-    node = node.Value.Cdr;
+end
+storage = items{3};
+if storage.Type ~= "INTSXP" || ~isscalar(storage.Value) || any(storage.Missing) || ...
+        ~ismember(storage.Value, [10 13 14 15 16 19 24])
+    error("rdata:InvalidAltrepInfo", "ALTREP storage must be one supported SEXPTYPE code.")
+end
+adapter = "unsupported";
+storageType = "";
+names = ["compact_intseq", "compact_realseq", "wrap_integer", "wrap_real"];
+codes = [13 14 13 14];
+index = find(names == string(items{1}.Value));
+if string(items{2}.Value) == "base" && ~isempty(index)
+    if storage.Value ~= codes(index)
+        error("rdata:InvalidAltrepInfo", "ALTREP class and registered storage disagree.")
+    end
+    adapter = names(index);
+    storageType = "REALSXP";
+    if storage.Value == 13
+        storageType = "INTSXP";
+    end
 end
 end
 
@@ -136,22 +147,51 @@ else
 end
 end
 
-function robj = materializeCompactIntseq(state, info, attributes, limits)
-sequenceLength = state.Value(1);
-firstValue = state.Value(2);
-stepValue = state.Value(3);
-if sequenceLength < 0 || sequenceLength > limits.MaxVectorElements || fix(sequenceLength) ~= sequenceLength
-    error("rdata:VectorTooLarge", "R compact integer sequence length is outside supported limits.")
+function robj = materializeCompactSequence(state, storageType, info, attributes, limits)
+if state.Type ~= "REALSXP" || ~isa(state.Value, "double") || numel(state.Value) ~= 3 || ...
+        ~isempty(state.Dimensions) || any(state.Missing) || any(~isfinite(state.Value))
+    error("rdata:InvalidAltrepState", "Compact sequence state must be a finite count/start/step triple.")
+end
+count = state.Value(1);
+first = state.Value(2);
+step = state.Value(3);
+if count < 0 || fix(count) ~= count || ~ismember(step, [-1 1])
+    error("rdata:InvalidAltrepState", "Compact sequence count or step is invalid.")
+end
+if count > limits.MaxVectorElements
+    error("rdata:VectorTooLarge", "R compact sequence exceeds the configured vector limit.")
+end
+last = first + max(0, count - 1)*step;
+if ~isfinite(last) || (storageType == "INTSXP" && ...
+        (fix(first) ~= first || first <= double(intmin("int32")) || last <= double(intmin("int32")) || ...
+        first > double(intmax("int32")) || last > double(intmax("int32"))))
+    error("rdata:InvalidAltrepState", "Compact sequence leaves its registered numeric range.")
+end
+value = first + (0:count - 1).'*step;
+if storageType == "INTSXP"
+    value = int32(value);
+end
+robj = newRObject(storageType, value, info, attributes);
+robj.Missing = false(size(value));
+robj = rdata.internal.applyKnownAttributes(robj);
 end
 
-value = firstValue + (0:sequenceLength - 1).'*stepValue;
-if all(isfinite(value)) && all(fix(value) == value) && ...
-        all(value >= double(intmin("int32"))) && all(value <= double(intmax("int32")))
-    robj = newRObject("INTSXP", int32(value), info, attributes);
-else
-    robj = newRObject("REALSXP", value, info, attributes);
+function robj = materializeWrapper(state, storageType, info, attributes)
+if state.Type ~= "LISTSXP" || state.Value.Tag.Type ~= "NILSXP" || ...
+        state.Value.Cdr.Type ~= "INTSXP" || numel(state.Value.Cdr.Value) ~= 2
+    error("rdata:InvalidAltrepState", "Base wrapper state requires a vector and two integer cache flags.")
 end
-robj.Missing = false(size(value));
+cache = state.Value.Cdr.Value;
+if ~ismember(cache(1), [intmin("int32") -2 -1 0 1 2]) || ...
+        ~ismember(cache(2), [0 1]) || state.Value.Cdr.Missing(2)
+    error("rdata:InvalidAltrepState", "Base wrapper cache flags are not recognized.")
+end
+wrapped = state.Value.Car;
+if wrapped.Type ~= storageType
+    error("rdata:InvalidAltrepState", "Base wrapper payload does not match its registered storage.")
+end
+robj = newRObject(storageType, wrapped.Value, info, attributes);
+robj.Missing = wrapped.Missing;
 robj = rdata.internal.applyKnownAttributes(robj);
 end
 
