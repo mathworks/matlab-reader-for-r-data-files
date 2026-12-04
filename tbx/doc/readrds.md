@@ -26,6 +26,23 @@ by `intmin("int64")`; the existing metadata missing mask identifies it. Names
 and dimensions are preserved. This also applies to integer64 columns in data
 frames and objects in R workspaces. No bit64 installation is needed at runtime.
 
+R `POSIXlt` values become `datetime` arrays. The reader uses MATLAB calendar
+and POSIX-time conversion with R's stored UTC offsets (`gmtoff`), retaining
+fractional seconds and either occurrence of a repeated daylight-saving time.
+R missing values become `NaT` and are identified by `metadata.Missing`.
+Only the first `tzone` entry identifies the display zone; later entries are
+abbreviations. When that identifier is empty or absent, usable offsets establish
+the instants and the output is displayed in UTC.
+
+Older nine-component UTC/GMT records are supported without `gmtoff`.
+Regional records with unknown offsets, ragged or unbalanced components, and
+leap-second values are not reconstructed. Convert them to `POSIXct` in R before
+saving. For unknown offsets or leap-second values, `PreserveUnsupported` applies.
+Invalid components or a disagreement between stored offsets/DST flags and
+MATLAB's rules for the declared zone raise `rdata:InvalidPosixlt`.
+Zone identifiers must be supported by MATLAB; timezone database versions can
+differ between R and MATLAB.
+
 ```matlab
 value = readrds(filename, TextType="cellstr"); 
 value = readrds(filename, IntegerType="int32"); 

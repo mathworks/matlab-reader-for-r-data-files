@@ -4,6 +4,9 @@ function [value, metadata] = readrds(filename, options)
 %   converts supported R data objects to MATLAB values.
 %   Selected base ALTREP sequences and integer/real wrappers preserve their
 %   registered storage type. Unknown ALTREP implementations are unsupported.
+%   Balanced POSIXlt values become datetimes using stored UTC offsets.
+%   Missing values become NaT. Offsetless regional records and leap-second
+%   values require conversion to POSIXct in R before saving.
 %
 %   [X,METADATA] = READRDS(...) also returns file and object metadata.
 %

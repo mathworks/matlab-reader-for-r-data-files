@@ -30,10 +30,7 @@ if isDifftimeObject(robj)
 end
 
 if isPosixltObject(robj)
-    if options.PreserveUnsupported == "error"
-        error("rdata:UnsupportedRClass", "R POSIXlt objects are not reconstructed.")
-    end
-    value = convertUnsupported(robj, options);
+    value = convertPosixlt(robj, options);
     return
 end
 
@@ -119,6 +116,102 @@ if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && numel(timeZone
         timeZone = candidates(1);
     end
 end
+end
+
+function value = convertPosixlt(robj, options)
+componentNames = ["sec", "min", "hour", "mday", "mon", "year", ...
+    "wday", "yday", "isdst", "zone", "gmtoff"];
+count = numel(robj.Value);
+if robj.Type ~= "VECSXP" || count < 9 || count > 11 || ...
+        ~isequal(robj.Names(:).', componentNames(1:count))
+    error("rdata:InvalidPosixlt", "R POSIXlt requires its ordered civil-time components.")
+end
+
+numTimes = numel(robj.Value{1}.Value);
+components = NaN(numTimes, 9);
+for k = 1:9
+    components(:, k) = posixltComponent(robj.Value{k}, numTimes);
+end
+missing = all(isnan(components(:, 1:6)), 2);
+present = ~missing;
+civil = components(present, 1:6);
+if any(~isfinite(civil), "all") || any(fix(civil(:, 2:6)) ~= civil(:, 2:6), "all")
+    error("rdata:InvalidPosixlt", "R POSIXlt has incomplete or invalid civil-time components.")
+end
+if any(civil(:, 1) >= 60)
+    value = unsupportedPosixlt(robj, options, "Leap-second POSIXlt values are unsupported.");
+    return
+end
+
+wall = datetime(civil(:, 6)+1900, civil(:, 5)+1, civil(:, 4), ...
+    civil(:, 3), civil(:, 2), civil(:, 1), TimeZone="UTC");
+% MATLAB normalizes calendar fields; accept only already balanced R values.
+if any([minute(wall), hour(wall), day(wall), month(wall)-1, year(wall)-1900] ~= civil(:, 2:6), "all") || ...
+        any(abs(second(wall)-civil(:, 1)) > 1e-6)
+    error("rdata:InvalidPosixlt", "Balance POSIXlt calendar components in R before saving.")
+end
+
+timeZoneObject = getAttributeValue(robj, "tzone");
+timeZone = "UTC";
+declaredZone = false;
+if ~isempty(timeZoneObject)
+    if timeZoneObject.Type ~= "STRSXP" || any(ismissing(timeZoneObject.Value))
+        error("rdata:InvalidPosixlt", "R POSIXlt tzone must contain nonmissing text.")
+    end
+    % Later tzone entries are abbreviations, not the source zone identifier.
+    if ~isempty(timeZoneObject.Value) && strlength(timeZoneObject.Value(1)) > 0
+        timeZone = timeZoneObject.Value(1);
+        declaredZone = true;
+    end
+end
+
+offsets = NaN(numTimes, 1);
+if count == 11
+    offsets = posixltComponent(robj.Value{11}, numTimes);
+end
+if declaredZone && ismember(timeZone, ["UTC", "GMT", "Etc/UTC", "Etc/GMT"])
+    offsets(isnan(offsets)) = 0;
+end
+if any(isnan(offsets(present)))
+    value = unsupportedPosixlt(robj, options, ...
+        "Offsetless regional POSIXlt values require conversion to POSIXct in R before saving.");
+    return
+end
+if any(~isfinite(offsets(present)) | fix(offsets(present)) ~= offsets(present))
+    error("rdata:InvalidPosixlt", "R POSIXlt gmtoff must contain integral UTC offsets in seconds.")
+end
+
+value = NaT(numTimes, 1, TimeZone=timeZone);
+% gmtoff establishes the instant, including either side of a DST overlap.
+value(present) = datetime(posixtime(wall)-offsets(present), ...
+    ConvertFrom="posixtime", TimeZone=timeZone);
+if declaredZone
+    daylight = components(present, 9);
+    knownDaylight = isfinite(daylight) & daylight >= 0;
+    actualDaylight = isdst(value(present));
+    if any(seconds(tzoffset(value(present))) ~= offsets(present)) || ...
+            any(actualDaylight(knownDaylight) ~= (daylight(knownDaylight) > 0))
+        error("rdata:InvalidPosixlt", "R POSIXlt offsets or DST flags disagree with the declared time zone.")
+    end
+end
+value = applyDimensions(value, robj);
+end
+
+function value = posixltComponent(component, numTimes)
+if ~ismember(component.Type, ["INTSXP", "REALSXP"]) || ...
+        ~ismember(class(component.Value), ["int32", "double"]) || ...
+        numel(component.Value) ~= numTimes || ~isempty(component.Dimensions)
+    error("rdata:InvalidPosixlt", "R POSIXlt components must be balanced numeric vectors.")
+end
+value = double(component.Value(:));
+value(component.Missing) = NaN;
+end
+
+function value = unsupportedPosixlt(robj, options, message)
+if options.PreserveUnsupported == "error"
+    error("rdata:UnsupportedRClass", "%s", message)
+end
+value = convertUnsupported(robj, options);
 end
 
 function value = convertDifftime(robj)

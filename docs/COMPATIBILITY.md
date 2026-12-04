@@ -28,8 +28,8 @@ disposable checkout, because the helper creates a local project definition.
 ## Format coverage
 
 The suite covers binary XDR and native serialization, versions 2 and 3,
-uncompressed/gzip files, missing values, arrays, factors, dates, tables,
-lists, references, and unsupported-object diagnostics. Rejected compression
+uncompressed/gzip files, missing values, arrays, factors, dates, POSIXlt civil
+times, tables, lists, references, and unsupported-object diagnostics. Rejected compression
 and serialization formats are tested. Duplicate names and timetable metadata
 have 13 explicit regression cases. The suite also includes public-corpus checks,
 the large Zenodo smoke test, million-element arrays, and a million-row table.
