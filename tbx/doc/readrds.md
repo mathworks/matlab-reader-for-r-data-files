@@ -15,6 +15,11 @@ dictionaries, and character vectors become string arrays.
 
 ## Options
 
+Selected base R ALTREP vectors are supported: compact integer/real sequences and
+ordinary integer/real wrappers. Storage types and source missing masks are retained.
+Unknown classes, foreign-package implementations, and deferred strings remain
+unsupported. Saving with R serialization version 2 can materialize such vectors.
+
 R `bit64::integer64` values always return exact MATLAB `int64`, independently
 of `IntegerType`. Values above 2^53 retain their integer bits. R NA is represented
 by `intmin("int64")`; the existing metadata missing mask identifies it. Names

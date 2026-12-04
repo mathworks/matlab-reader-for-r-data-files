@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Import verified base R compact real sequences and integer/real ALTREP wrappers;
+  retain existing compact integer sequences, registered types, and missing values.
+
 - Import bit64 integer64 identifiers and counters as exact MATLAB int64 values,
   preserving values above 2^53, the R NA sentinel, names, and dimensions.
 
