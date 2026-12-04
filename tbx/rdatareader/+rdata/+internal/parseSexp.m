@@ -248,21 +248,26 @@ end
 
 function robj = parseRealVector(reader, info, context)
 lengthValue = rdata.internal.readRLength(reader, context.Options.Limits);
-[value, rawBytes] = reader.readDoubleArray(lengthValue);
-missing = isRNaReal(rawBytes, reader.Format, reader.HostEndian);
+rawBytes = reshape(reader.readBytes(8*lengthValue), 8, []);
 attributes = parseAttributes(reader, info, context);
-robj = newRObject("REALSXP", value, info, attributes);
-robj.Missing = missing;
+robj = newRObject("REALSXP", [], info, attributes);
 robj = rdata.internal.applyKnownAttributes(robj);
+bytes = rawBytes(:);
 if any(robj.RClass == "integer64")
     % bit64 stores signed integer bit patterns in the REALSXP payload.
-    words = typecast(reshape(rawBytes, 1, []), "int64");
+    value = typecast(bytes, "int64");
     if reader.Format == "XDR" && reader.HostEndian == "L"
-        words = swapbytes(words);
+        value = swapbytes(value);
     end
-    robj.Value = words(:);
-    robj.Missing = robj.Value == intmin("int64");
+    robj.Missing = value == intmin("int64");
+else
+    value = typecast(bytes, "double");
+    if reader.Format == "XDR" && reader.HostEndian == "L"
+        value = swapbytes(value);
+    end
+    robj.Missing = isRNaReal(rawBytes, reader.Format, reader.HostEndian);
 end
+robj.Value = value(:);
 end
 
 function robj = parseComplexVector(reader, info, context)
