@@ -15,6 +15,12 @@ dictionaries, and character vectors become string arrays.
 
 ## Options
 
+R `bit64::integer64` values always return exact MATLAB `int64`, independently
+of `IntegerType`. Values above 2^53 retain their integer bits. R NA is represented
+by `intmin("int64")`; the existing metadata missing mask identifies it. Names
+and dimensions are preserved. This also applies to integer64 columns in data
+frames and objects in R workspaces. No bit64 installation is needed at runtime.
+
 ```matlab
 value = readrds(filename, TextType="cellstr"); 
 value = readrds(filename, IntegerType="int32"); 
