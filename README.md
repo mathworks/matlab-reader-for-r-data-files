@@ -81,9 +81,11 @@ See [Getting Started](tbx/doc/getting-started.md) and the function reference:
   serialization (versions 2 and 3). Supports uncompressed and gzip-compressed files.
 - ASCII serialization and bzip2, xz, and zstd compression are not supported.
 - Balanced POSIXlt civil times retain fractional seconds, missing values,
-  and stored UTC offsets, including repeated daylight-saving times. Regional
-  records without usable offsets, ragged or unbalanced components, and leap-second
-  values require conversion to POSIXct in R before saving.
+  and stored UTC offsets, including repeated daylight-saving times. Missing offsets
+  are reconstructed when the region and available DST flag identify one instant.
+  Arrays containing valid leap seconds use `TimeZone="UTCLeapSeconds"` throughout.
+  Unresolved times, ragged or unbalanced components, and leap seconds absent from
+  MATLAB's leap-second table are not reconstructed; see the [POSIXlt details](tbx/doc/readrds.md).
 - Duplicate names are rejected. Table columns with empty, missing,
   or reserved names (`:`, `Properties`, `Row`, `Variables`) are rejected.
   Other names, including spaces and punctuation, are preserved unchanged.

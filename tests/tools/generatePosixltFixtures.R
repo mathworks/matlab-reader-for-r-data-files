@@ -52,6 +52,9 @@ write_case("partial", partial)
 ragged <- utc
 ragged$min <- ragged$min[1:2]
 write_case("ragged", ragged)
+ragged_zone <- utc
+ragged_zone$zone <- ragged_zone$zone[1:2]
+write_case("ragged_zone", ragged_zone)
 calendar <- utc
 calendar$mday[3] <- 30L # February 30 must not silently normalize to March 1.
 write_case("calendar", calendar)
@@ -66,11 +69,52 @@ bad_type$hour <- rep("zero", length(utc))
 write_case("bad_type", bad_type)
 leap_second <- utc
 leap_second$sec[2] <- 60
-write_case("leap_second", leap_second)
+write_case("unlisted_leap", leap_second)
+bad_second <- utc
+bad_second$sec[2] <- 61
+write_case("bad_second", bad_second)
 
 # strptime-style records can have unknown offsets even with a named zone.
 offsetless <- london
 offsetless$gmtoff[] <- NA_integer_
+offsetless$isdst[1:2] <- -1L # Unknown DST is sufficient outside an overlap.
 write_case("offsetless", offsetless)
+write.table(as.numeric(as.POSIXct(offsetless)), file.path(root, "offsetless.csv"),
+            row.names = FALSE, col.names = FALSE, sep = ",", na = "NaN")
+offsetless_half_hour <- lord_howe
+offsetless_half_hour$gmtoff[] <- NA_integer_
+write_case("offsetless_half_hour", offsetless_half_hour)
+write.table(as.numeric(as.POSIXct(offsetless_half_hour)), file.path(root, "offsetless_half_hour.csv"),
+            row.names = FALSE, col.names = FALSE, sep = ",", na = "NaN")
+ambiguous <- offsetless[3]
+ambiguous$isdst[] <- -1L
+ambiguous$zone[] <- ""
+write_case("ambiguous", ambiguous)
+gap <- offsetless[1]
+gap$hour[] <- 1L
+gap$zone[] <- ""
+write_case("gap", gap)
 attr(offsetless, "tzone") <- c("", "GMT", "BST")
 write_case("unspecified", offsetless)
+
+# The 2014 Moscow overlap has two standard-time instants: isdst cannot select one.
+political_overlap <- as.POSIXlt(as.POSIXct(c("2014-10-25 21:30:00", "2014-10-25 22:30:00"),
+                                         tz = "UTC"), tz = "Europe/Moscow")
+stopifnot(identical(political_overlap$hour, c(1L, 1L)),
+          identical(political_overlap$isdst, c(0L, 0L)))
+political_overlap$gmtoff[] <- NA_integer_
+write_case("political_overlap", political_overlap)
+
+# POSIXct ignores leap seconds; preserve them explicitly in POSIXlt components.
+before_leap <- as.POSIXct(c("2016-12-31 23:59:59", "2016-12-31 23:59:59",
+                          "2017-01-01 00:00:00", NA), tz = "UTC")
+leap_utc <- as.POSIXlt(before_leap, tz = "UTC")
+leap_utc$sec <- c(59.9999999, 60.9999999, 0.25, NA_real_)
+write_case("leap_utc", leap_utc)
+leap_paris <- as.POSIXlt(before_leap, tz = "Europe/Paris")
+leap_paris$sec <- leap_utc$sec
+leap_paris$gmtoff[] <- NA_integer_
+write_case("leap_paris", leap_paris)
+leap_frame <- structure(list(Time = leap_utc, Price = c(10, 20, 30, 40)),
+                        class = "data.frame", row.names = 1:4)
+write_case("leap_frame", leap_frame)
