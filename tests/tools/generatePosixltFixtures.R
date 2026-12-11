@@ -25,10 +25,10 @@ stopifnot(london$hour[3] == london$hour[4], london$isdst[3] != london$isdst[4],
           lord_howe$hour[1] == lord_howe$hour[2],
           diff(lord_howe$gmtoff) == -1800L)
 
-cases <- list(legacy = legacy, london = london, lord_howe = lord_howe)
+cases <- list(legacy = legacy, london = london)
 for (id in names(cases)) {
     write_case(id, cases[[id]], version = if (id == "legacy") 2L else 3L,
-               format = switch(id, legacy = "xdr", london = "gzip", lord_howe = "native"))
+               format = switch(id, legacy = "xdr", london = "gzip"))
     write.table(as.numeric(as.POSIXct(cases[[id]])), file.path(root, paste0(id, ".csv")),
                 row.names = FALSE, col.names = FALSE, sep = ",", na = "NaN")
 }
@@ -83,7 +83,7 @@ write.table(as.numeric(as.POSIXct(offsetless)), file.path(root, "offsetless.csv"
             row.names = FALSE, col.names = FALSE, sep = ",", na = "NaN")
 offsetless_half_hour <- lord_howe
 offsetless_half_hour$gmtoff[] <- NA_integer_
-write_case("offsetless_half_hour", offsetless_half_hour)
+write_case("offsetless_half_hour", offsetless_half_hour, format = "native")
 write.table(as.numeric(as.POSIXct(offsetless_half_hour)), file.path(root, "offsetless_half_hour.csv"),
             row.names = FALSE, col.names = FALSE, sep = ",", na = "NaN")
 ambiguous <- offsetless[3]
@@ -97,13 +97,15 @@ write_case("gap", gap)
 attr(offsetless, "tzone") <- c("", "GMT", "BST")
 write_case("unspecified", offsetless)
 
-# The 2014 Moscow overlap has two standard-time instants: isdst cannot select one.
-political_overlap <- as.POSIXlt(as.POSIXct(c("2014-10-25 21:30:00", "2014-10-25 22:30:00"),
-                                         tz = "UTC"), tz = "Europe/Moscow")
-stopifnot(identical(political_overlap$hour, c(1L, 1L)),
-          identical(political_overlap$isdst, c(0L, 0L)))
-political_overlap$gmtoff[] <- NA_integer_
-write_case("political_overlap", political_overlap)
+# Kwajalein repeated 23 hours in 1969; both occurrences use standard time.
+date_line_overlap <- as.POSIXlt(as.POSIXct(c("1969-09-29 19:00:00", "1969-09-30 18:00:00"),
+                                          tz = "UTC"), tz = "Pacific/Kwajalein")
+stopifnot(identical(date_line_overlap$hour, c(6L, 6L)),
+          identical(date_line_overlap$mday, c(30L, 30L)),
+          identical(date_line_overlap$isdst, c(0L, 0L)),
+          diff(date_line_overlap$gmtoff) == -23L*3600L)
+date_line_overlap$gmtoff[] <- NA_integer_
+write_case("date_line_overlap", date_line_overlap)
 
 # POSIXct ignores leap seconds; preserve them explicitly in POSIXlt components.
 before_leap <- as.POSIXct(c("2016-12-31 23:59:59", "2016-12-31 23:59:59",

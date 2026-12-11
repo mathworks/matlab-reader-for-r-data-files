@@ -39,8 +39,8 @@ rules identify one instant. The available `isdst` flag selects standard or
 daylight time. Unknown DST is sufficient outside an overlap; an overlap with
 unknown DST, or two occurrences having the same DST flag, remains unsupported.
 Older nine-component UTC/GMT records are supported without `gmtoff`.
-Reconstruction requires extra work for each distinct civil day, so large imports
-with missing offsets can take longer than records with stored offsets.
+Imports spanning many days can take longer when offsets must be reconstructed.
+Records with stored offsets avoid this work.
 
 Valid leap-second components (`60 <= sec < 61`) are preserved when the leap second
 is in MATLAB's installed leap-second table. An array containing any leap second

@@ -233,33 +233,29 @@ value = applyDimensions(value, robj);
 end
 
 function offsets = resolvePosixltOffsets(wall, daylight, timeZone)
-offsets = NaN(numel(wall), 1);
-[utcDays, ~, dayIndex] = unique(dateshift(wall, "start", "day"));
+% IANA offsets are within one day, and transitions use integral UTC seconds.
+% Inspect every second in the possible-instant windows. Share overlapping
+% days across observations without assuming any minimum transition spacing.
+utcDays = unique(dateshift(wall, "start", "day") + days(-1:1));
+dailyOffsets = cell(numel(utcDays), 1);
 secondsPerDay = seconds(days(1));
 for k = 1:numel(utcDays)
-    % Supported IANA/fixed offsets are within one day. Zone transitions use
-    % integral POSIX seconds; this window discovers every candidate offset
-    % for the civil day, including short-lived historical regimes.
-    probes = datetime(posixtime(utcDays(k)) + (-secondsPerDay:2*secondsPerDay).', ...
-        ConvertFrom="posixtime", TimeZone=timeZone);
-    candidates = unique(seconds(tzoffset(probes)));
-    rows = find(dayIndex == k);
-    numMatches = zeros(numel(rows), 1);
-    selected = NaN(numel(rows), 1);
-    knownDaylight = isfinite(daylight(rows)) & daylight(rows) >= 0;
-    for j = 1:numel(candidates)
-        times = datetime(wall(rows)-seconds(candidates(j)), TimeZone=timeZone);
-        % This offset is an inverse only if MATLAB uses it at that instant.
-        valid = seconds(tzoffset(times)) == candidates(j);
-        actualDaylight = isdst(times);
-        valid(knownDaylight) = valid(knownDaylight) & ...
-            actualDaylight(knownDaylight) == (daylight(rows(knownDaylight)) > 0);
-        numMatches = numMatches + double(valid);
-        selected(valid) = candidates(j);
-    end
-    selected(numMatches ~= 1) = NaN;
-    offsets(rows) = selected;
+    probes = datetime(utcDays(k) + seconds((0:secondsPerDay-1).'), TimeZone=timeZone);
+    dailyOffsets{k} = unique(seconds(tzoffset(probes)));
 end
+candidates = unique(vertcat(dailyOffsets{:}));
+offsets = NaN(numel(wall), 1);
+numMatches = zeros(numel(wall), 1);
+knownDaylight = isfinite(daylight) & daylight >= 0;
+for k = 1:numel(candidates)
+    times = datetime(wall - seconds(candidates(k)), TimeZone=timeZone);
+    % Accept an inverse only if MATLAB uses that offset at the candidate instant.
+    valid = seconds(tzoffset(times)) == candidates(k);
+    valid = valid & (~knownDaylight | isdst(times) == (daylight > 0));
+    numMatches = numMatches + double(valid);
+    offsets(valid) = candidates(k);
+end
+offsets(numMatches ~= 1) = NaN;
 end
 
 function value = posixltComponent(component, numTimes)
