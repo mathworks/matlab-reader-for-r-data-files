@@ -110,7 +110,7 @@ end
 function timeZone = getTimeZone(robj)
 timeZoneObject = getAttributeValue(robj, "tzone");
 timeZone = "UTC";
-if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && numel(timeZoneObject.Value) > 0
+if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && ~isempty(timeZoneObject.Value)
     candidates = timeZoneObject.Value(strlength(timeZoneObject.Value) > 0);
     if ~isempty(candidates)
         timeZone = candidates(1);
@@ -280,7 +280,7 @@ numericValue = double(robj.Value);
 numericValue(robj.Missing) = NaN;
 unitsObject = getAttributeValue(robj, "units");
 units = "secs";
-if ~isempty(unitsObject) && unitsObject.Type == "STRSXP" && numel(unitsObject.Value) > 0
+if ~isempty(unitsObject) && unitsObject.Type == "STRSXP" && ~isempty(unitsObject.Value)
     units = unitsObject.Value(1);
 end
 

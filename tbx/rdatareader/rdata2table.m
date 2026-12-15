@@ -79,7 +79,7 @@ parsed = rdata.internal.parseRFile(filename, options);
 if parsed.FileInfo.FileType == "RDS"
     T = rdata.internal.convertRObject(parsed.Object, options);
 else
-    if numel(parsed.Objects) ~= 1
+    if ~isscalar(parsed.Objects)
         error("rdata:UnsupportedRType", ...
             "R workspace file must contain exactly one object.")
     end

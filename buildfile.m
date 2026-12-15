@@ -8,7 +8,7 @@ import matlab.unittest.TestSuite
 plan = buildplan(localfunctions);
 
 plan("clean") = CleanTask;
-plan("check") = CodeIssuesTask;
+plan("check") = CodeIssuesTask(fullfile("tbx", "rdatareader"), WarningThreshold=0, InfoThreshold=0);
 
 suite = TestSuite.fromFolder("tests", ~HasTag("Slow"), ...
     IncludingSubfolders=true);
