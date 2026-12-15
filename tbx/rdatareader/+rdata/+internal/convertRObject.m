@@ -176,8 +176,8 @@ if ~isempty(timeZoneObject)
 end
 
 daylight = components(present, 9);
-if any(~isnan(daylight) & (~isfinite(daylight) | fix(daylight) ~= daylight))
-    error("rdata:InvalidPosixlt", "R POSIXlt DST flags must be integers or missing.")
+if any(~isnan(daylight) & ~ismember(daylight, [-1 0 1]))
+    error("rdata:InvalidPosixlt", "R POSIXlt DST flags must be -1, 0, 1, or missing.")
 end
 offsets = NaN(numTimes, 1);
 if numComponents == 11
