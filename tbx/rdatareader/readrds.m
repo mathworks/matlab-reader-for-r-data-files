@@ -2,6 +2,12 @@ function [value, metadata] = readrds(filename, options)
 %READRDS - Read one object from an R serialized data file
 %   X = READRDS(FILENAME) reads an R serialized single-object file and
 %   converts supported R data objects to MATLAB values.
+%   Selected base ALTREP sequences and integer/real wrappers preserve their
+%   registered storage type. Unknown ALTREP implementations are unsupported.
+%   Balanced POSIXlt values become datetimes using stored UTC offsets or
+%   a unique match to the source region and available DST flag.
+%   Missing values become NaT. Arrays containing valid leap seconds use
+%   TimeZone="UTCLeapSeconds" throughout, retaining the leap seconds.
 %
 %   [X,METADATA] = READRDS(...) also returns file and object metadata.
 %
@@ -14,6 +20,8 @@ function [value, metadata] = readrds(filename, options)
 %   representation for R integer vectors. INTEGERTYPE must be:
 %       "double" - (default) Return doubles and represent R NA as NaN.
 %       "int32"  - Return int32 values, including the R NA sentinel.
+%   R bit64 integer64 values always return exact int64, independently
+%   of INTEGERTYPE. intmin("int64") retains the R NA sentinel.
 %
 %   X = READRDS(...,PreserveUnsupported=MODE) also controls unsupported
 %   R objects. MODE must be:

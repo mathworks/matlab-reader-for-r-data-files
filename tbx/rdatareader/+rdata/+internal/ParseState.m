@@ -1,7 +1,7 @@
 classdef ParseState < handle
     %PARSESTATE Mutable parser state shared across recursive SEXP parsing.
 
-% Copyright 2026 The MathWorks, Inc.
+    % Copyright 2026 The MathWorks, Inc.
 
     properties
         References cell = cell(0, 1)

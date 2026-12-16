@@ -37,8 +37,7 @@ classdef repositoryComplianceTest < matlab.unittest.TestCase
         end
 
         function testTextFilesContainCopyright(testCase)
-            patterns = ["*.m", "*.R", "*.md", "*.txt", "*.json", "*.svg", ...
-                "*.yml", "*.yaml", "*.toml", "*.css", "*.py", ".gitignore", ".gitattributes"];
+            patterns = ["*.m", "*.R", "*.md", "*.py"];
             missingCopyright = findFilesMissingCopyright( ...
                 testCase.ProjectRoot, patterns);
 

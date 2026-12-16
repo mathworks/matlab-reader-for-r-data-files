@@ -1,5 +1,18 @@
 # Release Notes
 
+## Unreleased
+
+- Import balanced POSIXlt civil times as MATLAB datetimes, retaining stored
+  UTC offsets, fractional seconds, missing values, and repeated DST times.
+  Reconstruct missing offsets when the region and DST information identify one
+  instant, and preserve valid leap seconds in UTCLeapSeconds arrays.
+
+- Import verified base R compact real sequences and integer/real ALTREP wrappers;
+  retain existing compact integer sequences, registered types, and missing values.
+
+- Import bit64 integer64 identifiers and counters as exact MATLAB int64 values,
+  preserving values above 2^53, the R NA sentinel, names, and dimensions.
+
 ## 0.1.1
 
 - Include the README and its package metadata reference in the toolbox for
