@@ -22,5 +22,10 @@ for k = 1:numel(robj.Attributes)
             % Other attributes remain available through robj.Attributes.
     end
 end
+if robj.Type == "VECSXP" && any(robj.RClass == "POSIXlt") && ~isempty(robj.Value) && ...
+        ismember(robj.Value{1}.Type, ["INTSXP", "REALSXP"])
+    % R can serialize missing POSIXlt seconds as ordinary NaN, not R NA bits.
+    robj.Missing = robj.Value{1}.Missing | isnan(robj.Value{1}.Value);
+end
 end
 

@@ -1,7 +1,7 @@
 classdef SerializationReader < handle
     %SERIALIZATIONREADER Cursor over an R binary serialization byte stream.
 
-% Copyright 2026 The MathWorks, Inc.
+    % Copyright 2026 The MathWorks, Inc.
 
     properties (SetAccess = private)
         Bytes (1,:) uint8

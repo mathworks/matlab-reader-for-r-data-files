@@ -1,5 +1,5 @@
 classdef convertDateTimeTest < matlab.unittest.TestCase
-    %convertDateTimeTest Tests R Date, POSIXct, and difftime conversion.
+    %convertDateTimeTest Tests R Date, POSIXct, POSIXlt, and difftime conversion.
 
 % Copyright 2026 The MathWorks, Inc.
 
@@ -59,10 +59,12 @@ classdef convertDateTimeTest < matlab.unittest.TestCase
             testCase.verifyEqual(value(3), seconds(3600))
         end
 
-        function testPosixltDiagnostic(testCase)
+        function testPosixltUtc(testCase)
             fixture = fullfile(testCase.FixtureRoot, "rds", "posixlt_object.rds");
 
-            testCase.verifyError(@() readrds(fixture), "rdata:UnsupportedRClass")
+            value = readrds(fixture);
+
+            testCase.verifyEqual(value, datetime(2020, 1, 1, TimeZone="UTC"))
         end
     end
 end

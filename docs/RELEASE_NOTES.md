@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Import balanced POSIXlt civil times as MATLAB datetimes, retaining stored
+  UTC offsets, fractional seconds, missing values, and repeated DST times.
+  Reconstruct missing offsets when the region and DST information identify one
+  instant, and preserve valid leap seconds in UTCLeapSeconds arrays.
+
 - Import verified base R compact real sequences and integer/real ALTREP wrappers;
   retain existing compact integer sequences, registered types, and missing values.
 

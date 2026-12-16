@@ -26,6 +26,39 @@ by `intmin("int64")`; the existing metadata missing mask identifies it. Names
 and dimensions are preserved. This also applies to integer64 columns in data
 frames and objects in R workspaces. No bit64 installation is needed at runtime.
 
+R `POSIXlt` values become `datetime` arrays using MATLAB calendar and timezone
+operations. Stored UTC offsets (`gmtoff`) retain either occurrence of a repeated
+daylight-saving time. R missing values become `NaT` and are identified by
+`metadata.Missing`. Only the first `tzone` entry is a region identifier; later
+entries and the per-observation `zone` component are abbreviations, not portable
+region identifiers. When the identifier is empty or absent, usable offsets
+establish the instants and the output is displayed in UTC.
+
+Missing offsets can be reconstructed from a named region when MATLAB's timezone
+rules identify one instant. The available `isdst` flag selects standard or
+daylight time. Unknown DST is sufficient outside an overlap; an overlap with
+unknown DST, or two occurrences having the same DST flag, remains unsupported.
+Older nine-component UTC/GMT records are supported without `gmtoff`.
+Imports spanning many days can take longer when offsets must be reconstructed.
+Records with stored offsets avoid this work.
+
+Valid leap-second components (`60 <= sec < 61`) are preserved when the leap second
+is in MATLAB's installed leap-second table. An array containing any leap second
+returns entirely with `TimeZone="UTCLeapSeconds"`, including ordinary times and
+`NaT` values. Regional civil times are converted to UTC in that array. Fractional
+seconds and elapsed-time differences retain the leap second. `posixtime` maps a
+leap second to the same value as the following midnight, and regional datetime
+zones cannot display `:60`; use the returned leap-aware array when that distinction
+matters.
+
+Missing region and offset information, unresolved overlaps, nonexistent regional
+times, and leap seconds absent from MATLAB's table use `PreserveUnsupported`.
+Resolve ordinary ambiguous times in R and save as `POSIXct` before importing.
+Do not use POSIXct conversion to preserve leap seconds. Ragged or unbalanced
+components, or stored offsets/DST flags that disagree with the declared zone,
+raise `rdata:InvalidPosixlt`. Zone identifiers must be supported by MATLAB;
+timezone database versions can differ between R and MATLAB.
+
 ```matlab
 value = readrds(filename, TextType="cellstr"); 
 value = readrds(filename, IntegerType="int32"); 

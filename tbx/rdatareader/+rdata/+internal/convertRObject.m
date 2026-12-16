@@ -30,10 +30,7 @@ if isDifftimeObject(robj)
 end
 
 if isPosixltObject(robj)
-    if options.PreserveUnsupported == "error"
-        error("rdata:UnsupportedRClass", "R POSIXlt objects are not reconstructed.")
-    end
-    value = convertUnsupported(robj, options);
+    value = convertPosixlt(robj, options);
     return
 end
 
@@ -113,7 +110,7 @@ end
 function timeZone = getTimeZone(robj)
 timeZoneObject = getAttributeValue(robj, "tzone");
 timeZone = "UTC";
-if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && numel(timeZoneObject.Value) > 0
+if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && ~isempty(timeZoneObject.Value)
     candidates = timeZoneObject.Value(strlength(timeZoneObject.Value) > 0);
     if ~isempty(candidates)
         timeZone = candidates(1);
@@ -121,12 +118,169 @@ if ~isempty(timeZoneObject) && timeZoneObject.Type == "STRSXP" && numel(timeZone
 end
 end
 
+function value = convertPosixlt(robj, options)
+componentNames = ["sec", "min", "hour", "mday", "mon", "year", ...
+    "wday", "yday", "isdst", "zone", "gmtoff"];
+numComponents = numel(robj.Value);
+if robj.Type ~= "VECSXP" || numComponents < 9 || numComponents > 11 || ...
+        ~isequal(robj.Names(:).', componentNames(1:numComponents))
+    error("rdata:InvalidPosixlt", "R POSIXlt requires its ordered civil-time components.")
+end
+
+numTimes = numel(robj.Value{1}.Value);
+components = NaN(numTimes, 9);
+for k = 1:9
+    components(:, k) = posixltComponent(robj.Value{k}, numTimes);
+end
+if numComponents >= 10
+    zoneComponent = robj.Value{10};
+    if zoneComponent.Type ~= "STRSXP" || numel(zoneComponent.Value) ~= numTimes || ...
+            ~isempty(zoneComponent.Dimensions)
+        error("rdata:InvalidPosixlt", "R POSIXlt zone abbreviations must be a balanced text vector.")
+    end
+end
+missing = all(isnan(components(:, 1:6)), 2);
+present = ~missing;
+civil = components(present, 1:6);
+if any(~isfinite(civil), "all") || any(fix(civil(:, 2:6)) ~= civil(:, 2:6), "all")
+    error("rdata:InvalidPosixlt", "R POSIXlt has incomplete or invalid civil-time components.")
+end
+if any(civil(:, 1) >= 61)
+    error("rdata:InvalidPosixlt", "R POSIXlt seconds must be less than 61.")
+end
+
+leap = civil(:, 1) >= 60;
+% Establish leap-second instants from the preceding second, without losing
+% their identity in a POSIX-time conversion to the following midnight.
+wallSeconds = civil(:, 1) - double(leap);
+wall = datetime(civil(:, 6)+1900, civil(:, 5)+1, civil(:, 4), ...
+    civil(:, 3), civil(:, 2), wallSeconds, TimeZone="UTC");
+% MATLAB normalizes calendar fields; accept only already balanced R values.
+if any([minute(wall), hour(wall), day(wall), month(wall)-1, year(wall)-1900] ~= civil(:, 2:6), "all") || ...
+        any(abs(second(wall)-wallSeconds) > 1e-6)
+    error("rdata:InvalidPosixlt", "Balance POSIXlt calendar components in R before saving.")
+end
+
+timeZoneObject = getAttributeValue(robj, "tzone");
+timeZone = "UTC";
+declaredZone = false;
+if ~isempty(timeZoneObject)
+    if timeZoneObject.Type ~= "STRSXP" || any(ismissing(timeZoneObject.Value))
+        error("rdata:InvalidPosixlt", "R POSIXlt tzone must contain nonmissing text.")
+    end
+    % Later tzone entries are abbreviations, not the source zone identifier.
+    if ~isempty(timeZoneObject.Value) && strlength(timeZoneObject.Value(1)) > 0
+        timeZone = timeZoneObject.Value(1);
+        declaredZone = true;
+    end
+end
+
+daylight = components(present, 9);
+if any(~isnan(daylight) & ~ismember(daylight, [-1 0 1]))
+    error("rdata:InvalidPosixlt", "R POSIXlt DST flags must be -1, 0, 1, or missing.")
+end
+offsets = NaN(numTimes, 1);
+if numComponents == 11
+    offsets = posixltComponent(robj.Value{11}, numTimes);
+end
+knownOffset = present & ~isnan(offsets);
+if any(~isfinite(offsets(knownOffset)) | fix(offsets(knownOffset)) ~= offsets(knownOffset))
+    error("rdata:InvalidPosixlt", "R POSIXlt gmtoff must contain integral UTC offsets in seconds.")
+end
+if declaredZone && ismember(timeZone, ["UTC", "GMT", "Etc/UTC", "Etc/GMT"])
+    offsets(isnan(offsets)) = 0;
+end
+needsOffset = isnan(offsets(present));
+if declaredZone && any(needsOffset)
+    presentOffsets = offsets(present);
+    presentOffsets(needsOffset) = resolvePosixltOffsets(wall(needsOffset), daylight(needsOffset), timeZone);
+    offsets(present) = presentOffsets;
+end
+if any(isnan(offsets(present)))
+    value = unsupportedPosixlt(robj, options, ...
+        "R POSIXlt fields do not identify a unique instant. Save as POSIXct in R before importing.");
+    return
+end
+
+% gmtoff establishes the instant, including either side of a DST overlap.
+utcTimes = wall - seconds(offsets(present));
+sourceTimes = datetime(utcTimes, TimeZone=timeZone);
+if declaredZone
+    knownDaylight = isfinite(daylight) & daylight >= 0;
+    actualDaylight = isdst(sourceTimes);
+    if any(seconds(tzoffset(sourceTimes)) ~= offsets(present)) || ...
+            any(actualDaylight(knownDaylight) ~= (daylight(knownDaylight) > 0))
+        error("rdata:InvalidPosixlt", "R POSIXlt offsets or DST flags disagree with the declared time zone.")
+    end
+end
+if any(leap)
+    % A datetime array has one time zone. Use leap-aware UTC for the entire
+    % array so :60 values and their fractional seconds remain distinct.
+    utcTimes.TimeZone = "UTCLeapSeconds";
+    utcTimes(leap) = utcTimes(leap) + seconds(1);
+    if any(second(utcTimes(leap)) < 60)
+        value = unsupportedPosixlt(robj, options, ...
+            "R POSIXlt leap seconds are not in the installed MATLAB leap-second table.");
+        return
+    end
+    value = NaT(numTimes, 1, TimeZone="UTCLeapSeconds");
+    value(present) = utcTimes;
+else
+    value = NaT(numTimes, 1, TimeZone=timeZone);
+    value(present) = sourceTimes;
+end
+value = applyDimensions(value, robj);
+end
+
+function offsets = resolvePosixltOffsets(wall, daylight, timeZone)
+% IANA offsets are within one day, and transitions use integral UTC seconds.
+% Inspect every second in the possible-instant windows. Share overlapping
+% days across observations without assuming any minimum transition spacing.
+utcDays = unique(dateshift(wall, "start", "day") + days(-1:1));
+dailyOffsets = cell(numel(utcDays), 1);
+secondsPerDay = seconds(days(1));
+for k = 1:numel(utcDays)
+    probes = datetime(utcDays(k) + seconds((0:secondsPerDay-1).'), TimeZone=timeZone);
+    dailyOffsets{k} = unique(seconds(tzoffset(probes)));
+end
+candidates = unique(vertcat(dailyOffsets{:}));
+offsets = NaN(numel(wall), 1);
+numMatches = zeros(numel(wall), 1);
+knownDaylight = isfinite(daylight) & daylight >= 0;
+for k = 1:numel(candidates)
+    times = datetime(wall - seconds(candidates(k)), TimeZone=timeZone);
+    % Accept an inverse only if MATLAB uses that offset at the candidate instant.
+    valid = seconds(tzoffset(times)) == candidates(k);
+    valid = valid & (~knownDaylight | isdst(times) == (daylight > 0));
+    numMatches = numMatches + double(valid);
+    offsets(valid) = candidates(k);
+end
+offsets(numMatches ~= 1) = NaN;
+end
+
+function value = posixltComponent(component, numTimes)
+if ~ismember(component.Type, ["INTSXP", "REALSXP"]) || ...
+        ~ismember(class(component.Value), ["int32", "double"]) || ...
+        numel(component.Value) ~= numTimes || ~isempty(component.Dimensions)
+    error("rdata:InvalidPosixlt", "R POSIXlt components must be balanced numeric vectors.")
+end
+value = double(component.Value(:));
+value(component.Missing) = NaN;
+end
+
+function value = unsupportedPosixlt(robj, options, message)
+if options.PreserveUnsupported == "error"
+    error("rdata:UnsupportedRClass", "%s", message)
+end
+value = convertUnsupported(robj, options);
+end
+
 function value = convertDifftime(robj)
 numericValue = double(robj.Value);
 numericValue(robj.Missing) = NaN;
 unitsObject = getAttributeValue(robj, "units");
 units = "secs";
-if ~isempty(unitsObject) && unitsObject.Type == "STRSXP" && numel(unitsObject.Value) > 0
+if ~isempty(unitsObject) && unitsObject.Type == "STRSXP" && ~isempty(unitsObject.Value)
     units = unitsObject.Value(1);
 end
 
