@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.2.0
 
 - Import balanced POSIXlt civil times as MATLAB datetimes, retaining stored
   UTC offsets, fractional seconds, missing values, and repeated DST times.
