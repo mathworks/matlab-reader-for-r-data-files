@@ -25,7 +25,9 @@ jobs:
         with:
           r-version: '4.6.1'
       - name: Install bit64 for development fixtures
-        run: Rscript -e 'install.packages("bit64", repos="https://cloud.r-project.org")'
+        run: >-
+          Rscript -e 'install.packages("bit64", repos="https://cloud.r-project.org");
+          stopifnot(requireNamespace("bit64", quietly=TRUE))'
       - uses: matlab-actions/setup-matlab@v3
         with:
           release: ${{ matrix.release }}
