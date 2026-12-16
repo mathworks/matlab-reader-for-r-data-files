@@ -20,6 +20,7 @@ __pycache__/
 # Generated or downloaded test data
 tests/testdata/corpus/
 tests/testdata/synthetic/
+tests/testdata/gzip/
 
 # Generated toolbox files and HTML help
 tbx/rdatareader/Contents.m
